@@ -1,0 +1,20 @@
+{
+  "com.init.types.annotation.RedisLock@key": {
+    "method": {
+      "parameters": true,
+      "parametersPrefix": ["p", "a"]
+    }
+  },
+  "com.init.types.annotation.RateLimit@key": {
+    "method": {
+      "parameters": true,
+      "parametersPrefix": ["p", "a"]
+    }
+  },
+  "com.init.types.annotation.CrawlerDetect@key": {
+    "method": {
+      "parameters": true,
+      "parametersPrefix": ["p", "a"]
+    }
+  }
+}

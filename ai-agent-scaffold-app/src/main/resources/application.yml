@@ -1,0 +1,326 @@
+# 公共配置文件
+spring:
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+  #    serialization:
+  #      write-dates-as-timestamps: false
+  application:
+    name: springboot-init
+  # 默认 dev 环境
+  profiles:
+    active: dev
+  # 支持 swagger3
+  mvc:
+    path-match:
+      matching-strategy: ant_path_matcher
+    format:
+      date: yyyy-MM-dd HH:mm:ss
+  # 数据库配置
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      initial-size: 5
+      min-idle: 10
+      max-active: 20
+      max-wait: 60000
+      min-evictable-idle-time-millis: 600000
+      test-on-borrow: false
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+      filters: stat,wall,log4j2
+      connection-properties: druid.stat.mergeSql=true;druid.stat.slowSqlMillis=5000
+      time-between-eviction-runs-millis: 2000
+      max-evictable-idle-time-millis: 900000
+      validationQuery: select 1
+      testWhileIdle: true
+      testOnReturn: false
+      maxOpenPreparedStatements: 20
+      keepAlive: true
+#      TODO
+      aop-patterns: "com.init.infrastructure.dao.*"
+      filter: # 开启 druiddatasource 的状态监控
+        stat:
+          enabled: true
+          db-type: mysql
+          # 开启慢sql监控，超过2s 就认为是慢sql，记录到日志中
+          log-slow-sql: true
+          slow-sql-millis: 1000
+        # 日志监控，使用slf4j 进行日志输出
+        slf4j:
+          enabled: true
+          statement-log-error-enabled: true
+          statement-create-after-log-enabled: false
+          statement-close-after-log-enabled: false
+          result-set-open-after-log-enabled: false
+          result-set-close-after-log-enabled: false
+      web-stat-filter:
+        enabled: true                   # 启动 StatFilter
+        url-pattern: /* # 过滤所有url
+        exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*" # 排除一些不必要的url
+        session-stat-enable: true       # 开启session统计功能
+        session-stat-max-count: 1000 # session的最大个数,默认100
+      stat-view-servlet:
+        enabled: true                   # 启用StatViewServlet
+        url-pattern: /druid/* # 访问内置监控页面的路径，内置监控页面的首页是/druid/index.html
+        reset-enable: false              # 不允许清空统计数据,重新计算
+        login-username: root # 配置监控页面访问密码
+        login-password: 123
+        allow: 127.0.0.1 # 允许访问的地址，如果allow没有配置或者为空，则允许所有访问
+        deny: # 拒绝访问的地址，deny优先于allow，如果在deny列表中，就算在allow列表中，也会被拒绝
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # todo 配置数据库连接
+    url: jdbc:mysql://${application.mysql.host:localhost}:${application.mysql.port:3306}/${application.mysql.database:my_db}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${application.mysql.username:root}
+    password: ${application.mysql.password:root}
+
+
+  # 文件上传
+  servlet:
+    multipart:
+      # 大小限制
+      max-file-size: 10MB
+  data:
+    # todo Redis 配置
+    redis:
+      # 拓扑选择（Redisson 与 Lettuce 共用）：
+      # 1) 集群：配置 cluster.nodes
+      # 2) 哨兵：配置 sentinel.master + sentinel.nodes
+      # 3) 单机：以上都未配置时使用 host/port
+      # Redisson 专属连接池参数见 spring.data.redis.redisson.*（默认值在 RedissonConfig 中）
+      database: ${application.redis.database:0}
+      host: ${application.redis.host:localhost}
+      port: ${application.redis.port:6379}
+      # 命令执行超时
+      timeout: ${application.redis.timeout:5000}
+      # 建立连接超时
+      connect-timeout: ${application.redis.connect-timeout:2000}
+      password:
+      lettuce:
+        pool:
+          # 连接池最大连接数
+          max-active: 200
+          # 连接池最大阻塞等待时间（使用负值表示没有限制）
+          max-wait: -1ms
+          # 连接池中的最大空闲连接
+          max-idle: 10
+          # 连接池中的最小空闲连接
+          min-idle: 0
+      # 集群配置
+      #      cluster:
+      #        nodes:
+      # 哨兵配置
+#      sentinel:
+#        master:
+#        nodes:
+server:
+  address: 0.0.0.0
+  port: ${application.server.port:8101}
+  servlet:
+    context-path: /api
+mybatis-plus:
+  mapper-locations: classpath*:mybatis/mapper/**/*.xml
+  # TODO 改为实际项目的包路径
+  type-aliases-package: com.init.infrastructure.dao.po
+  configuration:
+    # 下划线映射驼峰命名
+    map-underscore-to-camel-case: true
+    # 日志配置
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: isDelete # 全局逻辑删除的实体字段名
+      logic-delete-value: 1 # 逻辑已删除值（默认为 1）
+      logic-not-delete-value: 0 # 逻辑未删除值（默认为 0）
+      id-type: assign_id
+    # TODO 显示指定序列号的 workerId 和 datacenterId 保证分布式下的唯一性 在启动时命令行参数指定
+    sequence:
+      worker-id: ${MP_WORKER_ID:0}
+      datacenter-id: ${MP_DATACENTER_ID:0}
+    # 关闭 MP 启动日志
+    banner: false
+# todo 对象存储
+cos:
+  client:
+    host: ${application.cos.host} # 可访问的 COS 地址
+    accessKey: ${application.cos.accessKey}
+    secretKey: ${application.cos.secretKey}
+    region: ${application.cos.region}
+    bucket: ${application.cos.bucket}
+# 接口文档配置
+knife4j: # knife4j的增强配置，不需要增强可以不配
+  enable: true    # 开启knife4j,无需添加@EnableKnife4j注解
+  setting:
+    language: zh_cn   #中文
+    swagger-model-name: 实体列表   #默认为: Swagger Models
+
+# TODO 枚举类包路径 按实际路径修改
+enums:
+  package: com.csl.types.enums
+
+# 限流
+rate-limit:
+  # Redis 异常时的降级策略：true = 放行（保业务可用性）；false = 拒绝（保防护）
+  # 注意：false 会让 Redis 抖动直接导致被限流保护的接口集体不可用，等于给 Redis 加硬依赖；
+  # 仅适合「大促防刷 / 正在被攻击」时临时切换，不要作为默认值。
+  fail-open: true
+
+# ============================================================================
+# Resilience4j 弹性配置（熔断 / 降级 / 重试 / 超时 / 舱壁）
+# 依赖：io.github.resilience4j:resilience4j-spring-boot3
+#
+# 一、基本用法
+#   1) 在需要保护的 Bean 方法上加注解，name 与下方 instances 的 key 对应：
+#        @CircuitBreaker(name = "demoSystem", fallbackMethod = "demoFallback")
+#        public BaseResponse<String> demo() { ... }
+#   2) 兜底方法写在同一个类（或父类）中，签名 = 原方法参数 + 一个 Throwable 参数，
+#      返回类型必须与原方法兼容：
+#        private BaseResponse<String> demoFallback(Throwable e) throws Throwable {
+#            if (e instanceof BusinessException be) {
+#                throw be; // 业务异常不降级，原样抛出
+#            }
+#            log.warn("demo 降级", e);
+#            return ResultUtils.error(ResponseCode.SYSTEM_ERROR, "服务繁忙，请稍后再试");
+#        }
+#   3) 熔断器打开时抛 CallNotPermittedException，方法异常时抛原始异常；
+#      fallback 参数写 Throwable 才能同时兜住这两种情况。
+#      若把异常参数收窄为 IOException，CallNotPermittedException 不会命中，
+#      熔断打开时就不会走兜底（需要额外为 CallNotPermittedException 配一个 fallback 方法）。
+#      不同下游依赖请使用不同 name，避免一个依赖的故障影响另一个依赖。
+#   4) 本项目的 @CrawlerDetect(+8) / @RateLimit(+9) / @RedisLock(+10) 切面位于外层，
+#      限流 429、反爬封禁不会进入熔断统计，也不会被 fallback 吞掉；
+#      方法体内的 BusinessException 由 fallback 方法判断并 rethrow。
+#   5) 手工降级：调用 CircuitBreaker.transitionToForcedOpenState() 强制打开熔断器，
+#      或通过 Actuator 的 /actuator/circuitbreakers 端点操作（需引入 actuator 并暴露端点）。
+#
+# 二、注意
+#   - Resilience4j 的 RateLimiter 是单 JVM 内存级，不是分布式；
+#     本项目的分布式限流仍由 @RateLimit + Redisson 负责，二者不要混用。
+#   - 重试只用于幂等操作；重试会额外消耗限流令牌，不要对非幂等写操作开启。
+#   - TimeLimiter 只对返回 CompletableFuture/CompletionStage/Mono 的异步方法生效；
+#     同步方法请使用 HTTP 客户端 / Redis / 数据库自身的超时配置。
+# ============================================================================
+resilience4j:
+  circuitbreaker:
+    # 熔断器切面顺序：数值越小越靠外。CB 应包住 Retry，避免一次重试被记成多次失败
+    circuit-breaker-aspect-order: 1
+    # 共享配置：instances 下未单独覆盖的属性都继承这里
+    configs:
+      default:
+        # 是否注册健康检查指标（需引入 spring-boot-starter-actuator）
+        register-health-indicator: true
+        # 滑动窗口类型：COUNT_BASED = 按最近 N 次调用统计；TIME_BASED = 按最近 N 秒统计
+        sliding-window-type: COUNT_BASED
+        # 窗口大小：COUNT_BASED 时为调用次数；TIME_BASED 时为秒数
+        sliding-window-size: 20
+        # 最小调用次数：窗口内样本不足时不会熔断，避免少量请求误判
+        minimum-number-of-calls: 10
+        # 失败率阈值（%）：窗口内失败率达到该值后进入 OPEN（打开 / 熔断）状态
+        failure-rate-threshold: 50
+        # 慢调用比例阈值（%）：慢调用占比达到该值后进入 OPEN；0 表示不启用慢调用熔断
+        slow-call-rate-threshold: 80
+        # 慢调用判定阈值：单次调用耗时超过该值记为一次慢调用
+        slow-call-duration-threshold: 1s
+        # 熔断打开后等待多久自动进入 HALF_OPEN（半开）状态进行探测
+        wait-duration-in-open-state: 10s
+        # 半开状态下允许放行的探测请求数
+        permitted-number-of-calls-in-half-open-state: 3
+        # 半开状态最长等待时间：超时仍未完成足够探测则重新打开
+        max-wait-duration-in-half-open-state: 5s
+        # 是否自动从 OPEN 转为 HALF_OPEN；false 则需要手动触发
+        automatic-transition-from-open-to-half-open-enabled: true
+        # 业务异常：不计入失败率 / 成功统计，避免业务报错误开熔断。
+        # 注意：ignore-exceptions 不会阻止 fallback 被调用！
+        # 防止 BusinessException 被兜底吞掉：在 fallback 方法内判断并 rethrow（见顶部示例），
+        # 或只给真正调用下游的窄方法加 @CircuitBreaker，让业务校验发生在熔断切面之外。
+        ignore-exceptions:
+          - com.csl.types.exception.BusinessException
+        # 可选：只把这些异常计为失败；配置后未列出的异常不会触发熔断
+        # record-exceptions:
+        #   - java.io.IOException
+        #   - java.util.concurrent.TimeoutException
+        # 可选：熔断器事件缓冲区大小（用于事件监听 / 监控）
+        # event-consumer-buffer-size: 100
+
+    # 实例名与 @CircuitBreaker(name = "...") 对应；空配置表示继承上面 configs.default
+    instances:
+      # {} 的实际作用是当前实例配置为空，请使用上面的默认配置 configs.default
+      # 非业务异常演示：IllegalStateException 等会计入失败率
+      demoSystem: {}
+      # 业务异常演示：BusinessException 被 ignore-exceptions 排除，不计入失败率
+      demoBusiness: {}
+
+  # 重试：仅用于幂等操作，且注意重试会放大下游流量
+  retry:
+    # 重试切面顺序：应位于 CircuitBreaker 内层（数值比 CB 大）
+    retry-aspect-order: 2
+    instances:
+      demo:
+        # 最大尝试次数（包含第一次调用）
+        max-attempts: 3
+        # 两次重试之间的固定等待时间
+        wait-duration: 500ms
+        # 是否启用指数退避：等待时间 = wait-duration * multiplier^(n-1)
+        enable-exponential-backoff: true
+        # 指数退避倍数
+        exponential-backoff-multiplier: 2
+        # 可选：指数退避的最大等待时间上限
+        # exponential-max-wait-duration: 5s
+        # 只对这些异常重试
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+        # 这些异常不重试（业务异常直接抛出）
+        ignore-exceptions:
+          - com.csl.types.exception.BusinessException
+        # 可选：重试耗尽后是否抛出 MaxRetriesExceededException；false 时抛出最后一次异常
+        # fail-after-max-attempts: false
+
+  # 超时：仅对异步返回类型生效（CompletableFuture / CompletionStage / Mono）
+  timelimiter:
+    # 超时切面顺序
+    time-limiter-aspect-order: 3
+    instances:
+      demo:
+        # 异步调用的最长执行时间
+        timeout-duration: 2s
+        # 超时后是否取消正在执行的 Future
+        cancel-running-future: true
+
+  # 舱壁：限制并发调用数，防止单个依赖耗尽线程池 / 连接池
+  bulkhead:
+    # 舱壁切面顺序
+    bulkhead-aspect-order: 4
+    instances:
+      demo:
+        # 允许同时执行的最大调用数（默认 SEMAPHORE 类型）
+        max-concurrent-calls: 20
+        # 达到并发上限后最多等待多久；超时直接拒绝
+        max-wait-duration: 100ms
+
+############## Sa-Token 配置 (文档: https://sa-token.com) ##############
+sa-token:
+  # token 名称（同时也是 cookie 名称）
+  token-name: springbootinit
+  # token 有效期（单位：秒） 默认30天，-1 代表永久有效
+  timeout: 2592000
+  # token 最低活跃频率（单位：秒），如果 token 超过此时间没有访问系统就会被冻结，默认-1 代表不限制，永不冻结
+  active-timeout: -1
+  # 是否允许同一账号多地同时登录 （为 true 时允许一起登录, 为 false 时新登录挤掉旧登录）
+  is-concurrent: false
+  # 在多人登录同一账号时，是否共用一个 token （为 true 时所有登录共用一个 token, 为 false 时每次登录新建一个 token）
+  is-share: false
+  # token 风格（默认可取值：uuid、simple-uuid、random-32、random-64、random-128、tik）
+  token-style: uuid
+  # 是否输出操作日志
+  is-log: false
+  is-print: false
+
+############## JWT 配置 ##############
+jwt:
+  # 签名密钥，HS256 要求至少 32 字节；生产环境务必通过环境变量 JWT_SECRET 覆盖，不要使用默认值
+  secret: ${JWT_SECRET:springboot-init-dev-jwt-secret-key-change-in-production-0123456789}
+  # 令牌默认有效期
+  expire: 12h
+  # 允许的时钟偏差，避免多节点时间不同步导致刚签发的令牌被误判过期
+  clock-skew: 60s
