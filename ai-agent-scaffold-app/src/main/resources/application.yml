@@ -1,5 +1,8 @@
 # 公共配置文件
 spring:
+  config:
+    import:
+      - classpath:agent/test-agent.yml
   jackson:
     time-zone: GMT+8
     date-format: yyyy-MM-dd HH:mm:ss
@@ -37,7 +40,7 @@ spring:
       testOnReturn: false
       maxOpenPreparedStatements: 20
       keepAlive: true
-#      TODO
+      #      TODO
       aop-patterns: "com.init.infrastructure.dao.*"
       filter: # 开启 druiddatasource 的状态监控
         stat:
@@ -246,9 +249,9 @@ resilience4j:
     instances:
       # {} 的实际作用是当前实例配置为空，请使用上面的默认配置 configs.default
       # 非业务异常演示：IllegalStateException 等会计入失败率
-      demoSystem: {}
+      demoSystem: { }
       # 业务异常演示：BusinessException 被 ignore-exceptions 排除，不计入失败率
-      demoBusiness: {}
+      demoBusiness: { }
 
   # 重试：仅用于幂等操作，且注意重试会放大下游流量
   retry:
