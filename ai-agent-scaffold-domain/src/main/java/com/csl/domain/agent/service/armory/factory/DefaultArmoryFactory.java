@@ -1,0 +1,51 @@
+package com.csl.domain.agent.service.armory.factory;
+
+import com.csl.wrench3.design.framework.tree.Context;
+import lombok.*;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * @Description: 默认工厂
+ * @Author: 陈世流
+ * @Date: 2026/11/26 16:14
+ */
+@Service
+public class DefaultArmoryFactory {
+
+    /**
+     * @Description: 动态上下文
+     * @Author: 陈世流
+     * @Date: 2026/11/26 16:15
+     */
+    @Data
+    @NoArgsConstructor
+    @Builder
+    @AllArgsConstructor
+    public static class DynamicContext implements Context {
+        Map<String, Object> data = new HashMap<>();
+        /**
+         * 写入共享数据。
+         *
+         * @param key   数据标识(约定全局唯一,避免节点间覆盖冲突)
+         * @param value 数据值(可为任意类型)
+         */
+        @Override
+        public <T> void setValue(String key, T value) {
+            data.put(key, value);
+        }
+
+        /**
+         * 读取共享数据。
+         *
+         * @param key 数据标识
+         * @return key 对应的数据;不存在时返回 null
+         */
+        @Override
+        public <T> T getValue(String key) {
+            return (T) data.get(key);
+        }
+    }
+}
