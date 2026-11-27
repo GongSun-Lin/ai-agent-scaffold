@@ -5,6 +5,7 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.domain.agent.service.armory.node.RunnerNode;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
@@ -25,6 +26,9 @@ import java.util.List;
 @Slf4j
 @RequiredArgsConstructor
 public class SequentialAgentNode extends AbstractArmorySupport {
+
+    private final RunnerNode runnerNode;
+
     /**
      * 业务流程受理(模板方法,子类必实现)。
      *
@@ -58,7 +62,7 @@ public class SequentialAgentNode extends AbstractArmorySupport {
 
         // 将循环智能体添加到代理组
         dynamicContext.getAgentGroups().put(agentWorkflow.getName(), sequentialAgent);
-
+        dynamicContext.setSequentialAgent(sequentialAgent);
         // 注册到 Spring 容器
         registerBean(agentWorkflow.getName(), SequentialAgent.class, sequentialAgent);
         return router(requestParameter, dynamicContext);
@@ -79,6 +83,6 @@ public class SequentialAgentNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return runnerNode;
     }
 }

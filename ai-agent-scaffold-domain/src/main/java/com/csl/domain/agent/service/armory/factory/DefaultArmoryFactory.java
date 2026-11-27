@@ -3,6 +3,7 @@ package com.csl.domain.agent.service.armory.factory;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.google.adk.agents.BaseAgent;
+import com.google.adk.agents.SequentialAgent;
 import lombok.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
@@ -53,6 +54,11 @@ public class DefaultArmoryFactory {
          * 共享数据
          */
         private final Map<String, Object> data = new HashMap<>();
+        /**
+         * 顺序执行的智能体 暂时把这个当做最后一个节点 后续再优化
+         *
+         */
+        private SequentialAgent sequentialAgent;
 
         /**
          * 写入共享数据。
