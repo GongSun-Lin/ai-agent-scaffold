@@ -48,7 +48,7 @@
         <hutool-version>5.8.47</hutool-version>
         <mapstruct-version>1.6.3</mapstruct-version>
         <!-- AI 类-->
-        <google-adk-version>1.14.0</google-adk-version>
+        <google-adk-version>1.9.0</google-adk-version>
         <!-- google-adk-spring-ai 0.8 开始支持的是 Spring AI 2.0-->
         <google-adk-spring-ai-version>0.7.0</google-adk-spring-ai-version>
         <spring-ai-version>1.1.8</spring-ai-version>

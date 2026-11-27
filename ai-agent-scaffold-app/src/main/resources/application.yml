@@ -327,3 +327,8 @@ jwt:
   expire: 12h
   # 允许的时钟偏差，避免多节点时间不同步导致刚签发的令牌被误判过期
   clock-skew: 60s
+
+logging:
+  level:
+    io.modelcontextprotocol.client.McpClientSession: ERROR
+    io.modelcontextprotocol.client.LifecycleInitializer: ERROR

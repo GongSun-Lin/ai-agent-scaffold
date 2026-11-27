@@ -123,7 +123,7 @@ public class ChatModelNode extends AbstractArmorySupport {
             // 示例地址
             // http://appbuilder.baidu.com/v2/ai_search/mcp?api_key=xxxx
             // 基础地址：http://appbuilder.baidu.com
-            // SSE 端点：/v2/ai_search/mcp/sse
+            // SSE 端点：/v2/ai_search/mcp
 
             // 原始地址
             String originalBaseUri = sseConfig.getBaseUri();
@@ -178,10 +178,11 @@ public class ChatModelNode extends AbstractArmorySupport {
             McpSyncClient mcpSyncClient = McpClient
                     .sync(sseClientTransport)
                     .requestTimeout(Duration.ofMillis(requestTimeout.longValue()))
+                    .initializationTimeout(Duration.ofSeconds(60))
                     .build();
             // 初始化 MCP 客户端
             McpSchema.InitializeResult initialize = mcpSyncClient.initialize();
-            log.info("工具 MCP SSE 初始化 {}", initialize);
+            log.info("工具 MCP SSE 初始化 [{}] {}", sseConfig.getName(), initialize);
             // 构建 SSE MCP 客户端
             return mcpSyncClient;
         }
@@ -201,10 +202,11 @@ public class ChatModelNode extends AbstractArmorySupport {
             // 构建 STDIO MCP 客户端
             McpSyncClient mcpSyncClient = McpClient.sync(stdioClientTransport)
                     .requestTimeout(Duration.ofSeconds(stdioConfig.getRequestTimeout()))
+                    .initializationTimeout(Duration.ofSeconds(60))
                     .build();
             // 初始化 MCP 客户端
             McpSchema.InitializeResult initialize = mcpSyncClient.initialize();
-            log.info("工具 MCP STDIO 初始化 {}", initialize);
+            log.info("工具 MCP STDIO 初始化 [{}] {}", stdioConfig.getName(), initialize);
             // 构建 STDIO MCP 客户端
             return mcpSyncClient;
         }

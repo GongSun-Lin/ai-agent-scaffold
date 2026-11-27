@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @RequiredArgsConstructor
 public class ApiNode extends AbstractArmorySupport {
+    private final ChatModelNode chatModelNode;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -66,6 +67,6 @@ public class ApiNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return chatModelNode;
     }
 }

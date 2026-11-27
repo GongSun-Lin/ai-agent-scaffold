@@ -1,14 +1,17 @@
 package com.csl.domain.agent.service.armory.factory;
 
+import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
+import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.service.armory.node.RootNode;
 import com.csl.wrench3.design.framework.tree.Context;
+import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
 import com.google.adk.agents.SequentialAgent;
 import lombok.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +23,19 @@ import java.util.*;
  * @Date: 2026/11/26 16:14
  */
 @Service
+@RequiredArgsConstructor
 public class DefaultArmoryFactory {
+
+    private final RootNode rootNode;
+
+    /**
+     * @Description: 策略处理器
+     * @Author: 陈世流
+     * @Date: 2026/11/26 16:15
+     */
+    public StrategyHandler<ArmoryCommandEntity, DynamicContext, AiAgentRegisterVO> armoryStrategyHandler() {
+        return rootNode;
+    }
 
     /**
      * @Description: 动态上下文

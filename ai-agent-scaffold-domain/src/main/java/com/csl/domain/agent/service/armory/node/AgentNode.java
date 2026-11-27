@@ -25,6 +25,7 @@ import java.util.List;
 @Slf4j
 @RequiredArgsConstructor
 public class AgentNode extends AbstractArmorySupport {
+    private final AgentWorkflowNode agentWorkflowNode;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -76,6 +77,6 @@ public class AgentNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return agentWorkflowNode;
     }
 }

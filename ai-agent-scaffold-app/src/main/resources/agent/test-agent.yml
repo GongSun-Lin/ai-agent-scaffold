@@ -12,21 +12,20 @@ ai:
             ai-api:
               base-url: https://api.deepseek.com
               api-key: ${DEEPSEEK_API_KEY}
-              completions-path:
-              embeddings-path:
             chat-model:
               model-name: deepseek-flash
               tool-mcp-list:
                 - sse:
                     name: baidu-search
-                    base-uri: http://appbuilder.baidu.com/v2/ai_search/mcp/
-                    sse-endpoint: sse?api_key=${BAIDU_QIANFAN_KEY}
+                    base-uri: https://appbuilder.baidu.com
+                    sse-endpoint: /v2/ai_search/mcp
+                    api-key: ${BAIDU_QIANFAN_KEY}
                     request-timeout: 5000
                 - sse:
-                    name: baidu-map
-                    base-uri: https://mcp.map.baidu.com/
-                    sse-endpoint: sse?ak=${BAIDU_MAP_KAIFANG_API_KEY}
-                    request-timeout: 5000
+                   name: baidu-map
+                   base-uri: https://mcp.map.baidu.com
+                   sse-endpoint: /mcp?ak=${BAIDU_MAP_KAIFANG_API_KEY}
+                   request-timeout: 5000
             agents:
               - name: CodeWriterAgent
                 description: Writes initial Java code based on a specification.
