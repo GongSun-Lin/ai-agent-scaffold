@@ -1,6 +1,7 @@
 package com.csl.domain.agent.service.armory.factory;
 
 import com.csl.wrench3.design.framework.tree.Context;
+import com.google.adk.agents.BaseAgent;
 import lombok.*;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -36,8 +37,17 @@ public class DefaultArmoryFactory {
          * OpenAiChatModel
          */
         private ChatModel chatModel;
+        /**
+         * 智能体集合
+         * key：智能体名称
+         * value：智能体实例 详情请看 {@link BaseAgent} 的子类
+         */
+        private final Map<String, BaseAgent> agentGroups = new HashMap<>();
+        /**
+         * 共享数据
+         */
+        private final Map<String, Object> data = new HashMap<>();
 
-        Map<String, Object> data = new HashMap<>();
         /**
          * 写入共享数据。
          *

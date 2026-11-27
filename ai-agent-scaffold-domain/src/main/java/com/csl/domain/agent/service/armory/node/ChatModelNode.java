@@ -41,6 +41,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ChatModelNode extends AbstractArmorySupport {
     private static final String DEFAULT_ENDPOINT = "/mcp";
+    private final AgentNode agentNode;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -64,7 +65,7 @@ public class ChatModelNode extends AbstractArmorySupport {
         // 获取会话模型配置
         AiAgentConfigTableVO.Module.ChatModel chatModelConfig = aiAgentConfigTableVO.getModule().getChatModel();
 
-        // 构建 MCO 客户端
+        // 构建 MCP 客户端
         List<McpSyncClient> mcpSyncClients = new ArrayList<>();
         List<AiAgentConfigTableVO.Module.ChatModel.ToolMcp> toolMcpList = chatModelConfig.getToolMcpList();
         if (CollectionUtils.isNotEmpty(toolMcpList)) {
@@ -103,7 +104,7 @@ public class ChatModelNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return agentNode;
     }
 
     /**

@@ -191,7 +191,7 @@ public class AiAgentConfigTableVO {
              */
             private String name;
             /**
-             * 指令
+             * 指令 系统提示词
              */
             private String instruction;
             /**
