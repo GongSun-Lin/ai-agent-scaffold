@@ -2,6 +2,7 @@ package com.csl.domain.agent.service.armory.factory;
 
 import com.csl.wrench3.design.framework.tree.Context;
 import lombok.*;
+import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -25,6 +26,8 @@ public class DefaultArmoryFactory {
     @Builder
     @AllArgsConstructor
     public static class DynamicContext implements Context {
+        private OpenAiApi openAiApi;
+
         Map<String, Object> data = new HashMap<>();
         /**
          * 写入共享数据。

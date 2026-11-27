@@ -17,6 +17,7 @@
             <artifactId>ai-agent-scaffold-types</artifactId>
         </dependency>
 
+        <!-- AI 相关依赖-->
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-openai</artifactId>

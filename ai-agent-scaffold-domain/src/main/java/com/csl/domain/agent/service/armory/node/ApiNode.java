@@ -1,12 +1,14 @@
 package com.csl.domain.agent.service.armory.node;
 
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
+import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
 /**
@@ -33,6 +35,19 @@ public class ApiNode extends AbstractArmorySupport {
      */
     @Override
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
+        log.info("Ai Agent 装配操作 - AiApiNode");
+        AiAgentConfigTableVO configTableVO = requestParameter.getAiAgentConfigTableVO();
+        AiAgentConfigTableVO.Module.AiApi aiApi = configTableVO.getModule().getAiApi();
+
+        // 构建 OpenAiApi 对象
+        OpenAiApi openAiApi = OpenAiApi.builder()
+                .baseUrl(aiApi.getBaseUrl())
+                .apiKey(aiApi.getApiKey())
+                .completionsPath(aiApi.getCompletionsPath())
+                .embeddingsPath(aiApi.getEmbeddingsPath())
+                .build();
+        // 设置到动态上下文里面 供后续节点使用
+        dynamicContext.setOpenAiApi(openAiApi);
         return router(requestParameter, dynamicContext);
     }
 
