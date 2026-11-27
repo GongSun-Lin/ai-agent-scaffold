@@ -4,14 +4,14 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.google.adk.agents.BaseAgent;
 import lombok.*;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @Description: 默认工厂
@@ -75,6 +75,22 @@ public class DefaultArmoryFactory {
         @SuppressWarnings("unchecked")
         public <T> T getValue(String key) {
             return (T) data.get(key);
+        }
+
+        /**
+         * 根据智能体名称列表查询智能体列表。
+         *
+         * @param agentNames
+         * @return
+         */
+        public List<BaseAgent> queryAgentList(List<String> agentNames) {
+            if (CollectionUtils.isEmpty(agentNames) || MapUtils.isEmpty(agentGroups)) {
+                return Collections.emptyList();
+            }
+            return agentNames.stream()
+                    .map(agentGroups::get)
+                    .filter(Objects::nonNull)
+                    .toList();
         }
     }
 }

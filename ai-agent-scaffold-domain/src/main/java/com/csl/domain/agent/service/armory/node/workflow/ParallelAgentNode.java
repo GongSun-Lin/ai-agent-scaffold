@@ -9,6 +9,9 @@ import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
+import com.google.adk.agents.BaseAgent;
+import com.google.adk.agents.LoopAgent;
+import com.google.adk.agents.ParallelAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -39,6 +42,25 @@ public class ParallelAgentNode extends AbstractArmorySupport {
      */
     @Override
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
+        log.info("Ai Agent 装配操作 - ParallelAgentNode");
+
+        List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
+        // 移除并获取第一个工作流
+        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.remove(0);
+        // 获取子代理名称列表
+        List<String> subAgentNames = agentWorkflow.getSubAgents();
+        // 根据名称列表查询子代理列表
+        List<BaseAgent> subAgents = dynamicContext.queryAgentList(subAgentNames);
+        // 创建循环智能体
+        ParallelAgent parallelAgent =
+                ParallelAgent.builder()
+                        .name(agentWorkflow.getName())
+                        .description(agentWorkflow.getDescription())
+                        .subAgents(subAgents) // 聚合子代理
+                        .build();
+
+        // 将循环智能体添加到代理组
+        dynamicContext.getAgentGroups().put(agentWorkflow.getName(), parallelAgent);
         return router(requestParameter, dynamicContext);
     }
 

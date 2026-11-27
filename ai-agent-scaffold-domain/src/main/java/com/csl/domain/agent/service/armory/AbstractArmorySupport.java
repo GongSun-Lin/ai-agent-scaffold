@@ -16,7 +16,6 @@ import java.util.concurrent.TimeoutException;
  */
 public abstract class AbstractArmorySupport extends AbstractMultiThreadStrategyRouter<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> {
 
-
     /**
      * 异步加载数据(模板方法,由子类按需实现)。
      *
@@ -37,7 +36,18 @@ public abstract class AbstractArmorySupport extends AbstractMultiThreadStrategyR
     }
 
     @SuppressWarnings("unchecked")
-    public <T> T getBean(String beanName){
+    public <T> T getBean(String beanName) {
         return (T) SpringContextUtils.getBean(beanName);
+    }
+
+    /**
+     * 通用的Bean注册方法
+     *
+     * @param beanName  Bean名称
+     * @param beanClass Bean类型
+     * @param <T>       Bean类型
+     */
+    protected <T> void registerBean(String beanName, Class<T> beanClass, T beanInstance) {
+        SpringContextUtils.registerBean(beanName, beanClass, beanInstance);
     }
 }

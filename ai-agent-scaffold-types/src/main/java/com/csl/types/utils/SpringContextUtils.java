@@ -1,8 +1,12 @@
 package com.csl.types.utils;
 
 import jakarta.validation.constraints.NotNull;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.core.env.Environment;
@@ -14,6 +18,7 @@ import org.springframework.stereotype.Component;
  *
  */
 @Component
+@Slf4j
 public class SpringContextUtils implements ApplicationContextAware {
 
     private static ApplicationContext applicationContext;
@@ -21,6 +26,49 @@ public class SpringContextUtils implements ApplicationContextAware {
     @Override
     public void setApplicationContext(@NonNull @NotNull ApplicationContext applicationContext) throws BeansException {
         SpringContextUtils.applicationContext = applicationContext;
+    }
+
+    /**
+     * 通用的Bean注册方法（覆盖注册：已存在则先清理单例与定义）
+     */
+    public static synchronized <T> void registerBean(String beanName, Class<T> beanClass, T beanInstance) {
+        if (StringUtils.isBlank(beanName)) {
+            throw new IllegalArgumentException("beanName 不能为空");
+        }
+        if (beanClass == null || beanInstance == null) {
+            throw new IllegalArgumentException("beanClass / beanInstance 不能为空: " + beanName);
+        }
+        if (!(applicationContext.getAutowireCapableBeanFactory() instanceof DefaultListableBeanFactory beanFactory)) {
+            throw new IllegalStateException("当前 ApplicationContext 不支持动态注册 Bean: " + applicationContext.getClass());
+        }
+
+        // 1. 先销毁旧单例，避免 getBean 命中缓存中的旧实例（不依赖 Spring 版本内部行为）
+        if (beanFactory.containsSingleton(beanName)) {
+            beanFactory.destroySingleton(beanName);
+        }
+        // 2. 再移除旧定义，避免 BeanDefinitionOverrideException（Boot 默认禁止覆盖）
+        if (beanFactory.containsBeanDefinition(beanName)) {
+            beanFactory.removeBeanDefinition(beanName);
+        }
+        // 3. 类型检查
+        if (!beanClass.isInstance(beanInstance)) {
+            throw new IllegalArgumentException("beanInstance 类型与 beanClass 不匹配: " + beanName
+                    + ", expected=" + beanClass.getName() + ", actual=" + beanInstance.getClass().getName());
+        }
+
+        // 4. 注册新定义
+        BeanDefinition beanDefinition = BeanDefinitionBuilder
+                .genericBeanDefinition(beanClass, () -> beanInstance)
+                .getRawBeanDefinition();
+        try {
+            // 5. 注册新定义
+            beanFactory.registerBeanDefinition(beanName, beanDefinition);
+        } catch (RuntimeException e) {
+            log.error("注册Bean失败: {}, type={}", beanName, beanClass.getName(), e);
+            throw e;
+        }
+
+        log.info("成功注册Bean: {}, type={}", beanName, beanClass.getName());
     }
 
     /**
