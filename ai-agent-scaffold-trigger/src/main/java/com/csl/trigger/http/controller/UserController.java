@@ -20,6 +20,7 @@ import com.csl.domain.user.service.UserService;
 import com.csl.trigger.http.context.UserContext;
 import com.csl.trigger.http.converter.UserApiConverter;
 import com.csl.types.annotation.RateLimit;
+import com.csl.types.annotation.RedisLock;
 import com.csl.types.common.BaseResponse;
 import com.csl.types.common.DeleteRequest;
 import com.csl.types.common.PageResult;
@@ -68,6 +69,7 @@ public class UserController implements IUserAPI {
      */
     @PostMapping("/register")
     @Operation(summary = "用户注册", description = "用户注册接口")
+    @RedisLock(key = "'user:register:' + (#userRegisterRequest != null ? #userRegisterRequest.account : 'unknown')", waitTime = 3)
     @RateLimit(key = "'register:' + #userRegisterRequest.account", message = "注册频率过高，请稍后再试！", perIp = true)
     public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest,
                                            HttpServletRequest request) {

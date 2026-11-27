@@ -2,6 +2,8 @@ package com.csl.domain.agent.service.armory.factory;
 
 import com.csl.wrench3.design.framework.tree.Context;
 import lombok.*;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +28,14 @@ public class DefaultArmoryFactory {
     @Builder
     @AllArgsConstructor
     public static class DynamicContext implements Context {
+        /**
+         * OpenAiApi
+         */
         private OpenAiApi openAiApi;
+        /**
+         * OpenAiChatModel
+         */
+        private ChatModel chatModel;
 
         Map<String, Object> data = new HashMap<>();
         /**

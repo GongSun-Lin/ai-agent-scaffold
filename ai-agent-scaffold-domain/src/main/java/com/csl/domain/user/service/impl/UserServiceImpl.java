@@ -1,22 +1,14 @@
 package com.csl.domain.user.service.impl;
 
-import com.csl.domain.user.adapter.port.CaptchaPort;
 import com.csl.domain.common.adapter.port.FileStoragePort;
+import com.csl.domain.user.adapter.port.CaptchaPort;
 import com.csl.domain.user.adapter.port.LoginAttemptPort;
 import com.csl.domain.user.adapter.port.LoginStatePort;
 import com.csl.domain.user.adapter.port.SignInPort;
 import com.csl.domain.user.adapter.repository.UserRepository;
 import com.csl.domain.user.model.entity.User;
-import com.csl.domain.user.model.valobj.UserAddCmd;
-import com.csl.domain.user.model.valobj.UserLoginCmd;
-import com.csl.domain.user.model.valobj.UserQuery;
-import com.csl.domain.user.model.valobj.UserRegisterCmd;
-import com.csl.domain.user.model.valobj.UserResetPasswordCmd;
-import com.csl.domain.user.model.valobj.UserStats;
-import com.csl.domain.user.model.valobj.UserUpdateCmd;
-import com.csl.domain.user.model.valobj.UserUpdateMyCmd;
+import com.csl.domain.user.model.valobj.*;
 import com.csl.domain.user.service.UserService;
-import com.csl.types.annotation.RedisLock;
 import com.csl.types.common.PageResult;
 import com.csl.types.constant.CommonConstant;
 import com.csl.types.enums.common.ResponseCode;
@@ -57,7 +49,6 @@ public class UserServiceImpl implements UserService {
      * @return
      */
     @Override
-    @RedisLock(key = "'user:register:' + (#cmd != null ? #cmd.account : 'unknown')", waitTime = 3)
     @Transactional(rollbackFor = Exception.class)
     public long userRegister(UserRegisterCmd cmd, String sessionId) {
         ThrowUtils.throwIf(cmd == null, ResponseCode.PARAMS_ERROR, "参数为空");

@@ -132,6 +132,11 @@ public class AiAgentConfigTableVO {
                      */
                     private String sseEndpoint;
                     /**
+                     * API 密钥 用于认证
+                     * <p>非必填项有些 MCP 服务不需要认证</p>
+                     */
+                    private String apiKey;
+                    /**
                      * 请求超时时间
                      */
                     private Integer requestTimeout = 3000;

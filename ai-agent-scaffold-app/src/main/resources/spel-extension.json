@@ -1,17 +1,17 @@
 {
-  "com.init.types.annotation.RedisLock@key": {
+  "com.csl.types.annotation.RedisLock@key": {
     "method": {
       "parameters": true,
       "parametersPrefix": ["p", "a"]
     }
   },
-  "com.init.types.annotation.RateLimit@key": {
+  "com.csl.types.annotation.RateLimit@key": {
     "method": {
       "parameters": true,
       "parametersPrefix": ["p", "a"]
     }
   },
-  "com.init.types.annotation.CrawlerDetect@key": {
+  "com.csl.types.annotation.CrawlerDetect@key": {
     "method": {
       "parameters": true,
       "parametersPrefix": ["p", "a"]
