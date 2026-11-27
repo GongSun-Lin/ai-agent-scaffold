@@ -5,6 +5,7 @@ import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.exception.SaTokenContextException;
+import com.csl.types.exception.AgentException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.csl.types.common.BaseEnum;
 import com.csl.types.common.BaseResponse;
@@ -37,6 +38,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public BaseResponse<?> businessExceptionHandler(BusinessException e) {
         log.error("BusinessException", e);
+        return ResultUtils.error(e.getCode(), e.getMessage());
+    }
+
+    /**
+     * 处理智能体异常，返回错误码和消息
+     */
+    @ExceptionHandler(AgentException.class)
+    public BaseResponse<?> agentExceptionHandler(AgentException e) {
+        log.error("AgentException", e);
         return ResultUtils.error(e.getCode(), e.getMessage());
     }
 

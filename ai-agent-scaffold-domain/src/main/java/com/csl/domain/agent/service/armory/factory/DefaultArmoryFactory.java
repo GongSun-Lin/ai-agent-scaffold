@@ -1,5 +1,6 @@
 package com.csl.domain.agent.service.armory.factory;
 
+import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.google.adk.agents.BaseAgent;
 import lombok.*;
@@ -9,6 +10,7 @@ import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -44,6 +46,10 @@ public class DefaultArmoryFactory {
          */
         private final Map<String, BaseAgent> agentGroups = new HashMap<>();
         /**
+         * 智能体工作流集合
+         */
+        private List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows;
+        /**
          * 共享数据
          */
         private final Map<String, Object> data = new HashMap<>();
@@ -66,6 +72,7 @@ public class DefaultArmoryFactory {
          * @return key 对应的数据;不存在时返回 null
          */
         @Override
+        @SuppressWarnings("unchecked")
         public <T> T getValue(String key) {
             return (T) data.get(key);
         }

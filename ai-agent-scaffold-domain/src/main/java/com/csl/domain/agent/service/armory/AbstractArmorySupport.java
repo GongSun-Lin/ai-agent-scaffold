@@ -3,6 +3,7 @@ package com.csl.domain.agent.service.armory;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.types.utils.SpringContextUtils;
 import com.csl.wrench3.design.framework.tree.AbstractMultiThreadStrategyRouter;
 
 import java.util.concurrent.ExecutionException;
@@ -33,5 +34,10 @@ public abstract class AbstractArmorySupport extends AbstractMultiThreadStrategyR
     @Override
     protected void multiThread(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws ExecutionException, InterruptedException, TimeoutException {
 
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T getBean(String beanName){
+        return (T) SpringContextUtils.getBean(beanName);
     }
 }

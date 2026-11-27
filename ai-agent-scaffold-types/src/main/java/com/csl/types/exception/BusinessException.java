@@ -4,7 +4,7 @@ import com.csl.types.enums.common.ResponseCode;
 import lombok.Getter;
 
 /**
- * 自定义异常类
+ * 自定义业务异常类
  *
  */
 @Getter
