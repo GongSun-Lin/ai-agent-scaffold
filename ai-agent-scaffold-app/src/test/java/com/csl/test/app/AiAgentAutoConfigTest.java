@@ -63,7 +63,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("请将chenshiliu转换为大写，并且计算一下123+456的结果"));
+        Content userMsg = Content.fromParts(Part.fromText("请将chenshiliu转换为大写"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 

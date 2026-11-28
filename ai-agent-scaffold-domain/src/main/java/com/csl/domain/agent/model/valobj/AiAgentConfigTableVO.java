@@ -272,7 +272,14 @@ public class AiAgentConfigTableVO {
          */
         @Data
         public static class Runner {
+            /**
+             * 运行的智能体名称
+             */
             private String agentName;
+            /**
+             * 插件名称列表
+             */
+            private List<String> pluginNameList;
         }
     }
 }

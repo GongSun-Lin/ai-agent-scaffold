@@ -1,4 +1,4 @@
-package com.csl.domain.agent.service.armory.mcp.server;
+package com.csl.domain.agent.service.armory.matter.mcp.server;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;

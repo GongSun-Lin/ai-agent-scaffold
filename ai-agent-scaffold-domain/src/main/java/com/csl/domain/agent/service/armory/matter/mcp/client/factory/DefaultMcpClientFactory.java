@@ -1,11 +1,11 @@
-package com.csl.domain.agent.service.armory.mcp.client.factory;
+package com.csl.domain.agent.service.armory.matter.mcp.client.factory;
 
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.csl.domain.agent.service.armory.mcp.client.ToolMcpCreateService;
-import com.csl.domain.agent.service.armory.mcp.client.impl.LocalToolMcpCreateServiceImpl;
-import com.csl.domain.agent.service.armory.mcp.client.impl.SSEToolMcpCreateServiceImpl;
-import com.csl.domain.agent.service.armory.mcp.client.impl.StdioToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.LocalToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.SSEToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.StdioToolMcpCreateServiceImpl;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +27,7 @@ public class DefaultMcpClientFactory {
 
     /**
      * @param toolMcp
-     * @return com.csl.domain.agent.service.armory.mcp.client.ToolMcpCreateService
+     * @return com.csl.domain.agent.service.armory.matter.client.mcp.ToolMcpCreateService
      * @Description: 根据toolMcp类型返回对应的MCP服务
      * @Author: 陈世流
      * @Date: 2026/11/28 16:59

@@ -9,12 +9,18 @@ import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
+import com.google.adk.plugins.BasePlugin;
 import com.google.adk.runner.InMemoryRunner;
+import com.google.common.collect.ImmutableList;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @Author 陈世流
@@ -93,7 +99,7 @@ public class RunnerNode extends AbstractArmorySupport {
      * @Author: 陈世流
      * @Date: 2026/11/28 14:59
      */
-    private static @NonNull InMemoryRunner getInMemoryRunner(DefaultArmoryFactory.DynamicContext dynamicContext, AiAgentConfigTableVO aiAgentConfigTableVO, String appName) {
+    private InMemoryRunner getInMemoryRunner(DefaultArmoryFactory.DynamicContext dynamicContext, AiAgentConfigTableVO aiAgentConfigTableVO, String appName) {
         // 获取上下文对象
         AiAgentConfigTableVO.Module.Runner runnerConfig = aiAgentConfigTableVO.getModule().getRunner();
 
@@ -108,6 +114,19 @@ public class RunnerNode extends AbstractArmorySupport {
             throw new AgentException(String.format("应用%s的runner不能为空！", appName));
         }
         BaseAgent baseAgent = dynamicContext.getAgentGroups().get(agentName);
-        return new InMemoryRunner(baseAgent, appName);
+        List<BasePlugin> plugins;
+        // 获取插件名称列表
+        List<String> pluginNameList = runnerConfig.getPluginNameList();
+        if (CollectionUtils.isNotEmpty(pluginNameList)) {
+            plugins = new ArrayList<>();
+            for (String pluginName : pluginNameList) {
+                BasePlugin basePlugin = getBean(pluginName);
+                plugins.add(basePlugin);
+            }
+        } else {
+            plugins = ImmutableList.of();
+        }
+
+        return new InMemoryRunner(baseAgent, appName, plugins);
     }
 }

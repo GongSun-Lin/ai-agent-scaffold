@@ -1,7 +1,7 @@
-package com.csl.domain.agent.service.armory.mcp.client.impl;
+package com.csl.domain.agent.service.armory.matter.mcp.client.impl;
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.csl.domain.agent.service.armory.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
 import com.csl.types.exception.AgentException;
 import com.csl.types.utils.SpringContextUtils;
 import lombok.RequiredArgsConstructor;
