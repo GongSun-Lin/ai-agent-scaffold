@@ -3,21 +3,21 @@ package com.csl.domain.agent.service.armory.node;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.tool.SpringAiLlm;
+import com.csl.domain.agent.service.armory.tool.SpringAiTool;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.LlmAgent;
 import com.google.adk.models.springai.SpringAI;
+import com.google.adk.tools.BaseTool;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -50,18 +50,37 @@ public class AgentNode extends AbstractArmorySupport {
 
         AiAgentConfigTableVO aiAgentConfigTableVO = requestParameter.getAiAgentConfigTableVO();
         List<AiAgentConfigTableVO.Module.Agent> agentList = aiAgentConfigTableVO.getModule().getAgents();
+        // 工具执行方式：默认保持原有能力（由 Spring AI 内部执行）
+        ToolExecutionMode toolExecutionMode = dynamicContext.getToolExecutionMode() == null
+                ? ToolExecutionMode.SPRING_AI : dynamicContext.getToolExecutionMode();
+
+        // ADK 模式：把 Spring AI 的 ToolCallback 适配成 ADK BaseTool
+        List<BaseTool> adkTools = toolExecutionMode == ToolExecutionMode.ADK
+                ? dynamicContext.getToolCallbackList().stream()
+                    .map(SpringAiTool::new)
+                    .map(tool -> (BaseTool) tool)
+                    .toList()
+                : List.of();
 
         for (AiAgentConfigTableVO.Module.Agent agentConfig : agentList) {
-            LlmAgent llmAgent = LlmAgent.builder()
+            LlmAgent.Builder agentBuilder = LlmAgent.builder()
                     .name(agentConfig.getName())
-                    .model(new SpringAI(chatModel))
                     .description(agentConfig.getDescription())
                     // 系统提示词
                     .instruction(agentConfig.getInstruction())
                     // AI 回答的键名 通过这个获取输出结果
-                    .outputKey(agentConfig.getOutputKey())
-                    .build();
-            dynamicContext.getAgentGroups().put(agentConfig.getName(), llmAgent);
+                    .outputKey(agentConfig.getOutputKey());
+
+            if (toolExecutionMode == ToolExecutionMode.ADK) {
+                // 新能力：工具注册到 LlmAgent，由 ADK 执行，可触发工具回调
+                agentBuilder.model(new SpringAiLlm(chatModel))
+                        .tools(adkTools);
+            } else {
+                // 原有能力：工具配置在 ChatModel 上，由 Spring AI 内部执行
+                agentBuilder.model(new SpringAI(chatModel));
+            }
+
+            dynamicContext.getAgentGroups().put(agentConfig.getName(), agentBuilder.build());
         }
         return router(requestParameter, dynamicContext);
     }

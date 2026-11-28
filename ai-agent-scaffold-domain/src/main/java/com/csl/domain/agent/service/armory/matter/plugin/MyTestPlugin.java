@@ -77,7 +77,7 @@ public class MyTestPlugin extends BasePlugin {
 
     /**
      * 在调用工具之前执行的回调。
-     * 由于工具配置给类 Spring AI 的 ChatModel 那里而不是谷歌的LlmAgent的Tools里面，所以这个工具回调不会被调用
+     * 如果工具配置给类 Spring AI 的 ChatModel 那里而不是谷歌的 LlmAgent 的Tools里面，那么这个工具回调不会被调用
      * @param tool        The tool instance that is about to be executed.
      * @param toolArgs    The dictionary of arguments to be used for invoking the tool.
      * @param toolContext The context specific to the tool execution.

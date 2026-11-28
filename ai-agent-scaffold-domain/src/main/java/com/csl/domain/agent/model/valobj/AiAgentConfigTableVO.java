@@ -1,6 +1,10 @@
 package com.csl.domain.agent.model.valobj;
 
 import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
+import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
+import com.csl.domain.agent.service.armory.matter.plugin.MyTestPlugin;
+import com.google.adk.tools.BaseTool;
+import com.google.adk.tools.ToolContext;
 import lombok.Data;
 
 import java.util.List;
@@ -110,6 +114,17 @@ public class AiAgentConfigTableVO {
              * 工具MCP配置列表
              */
             private List<ToolMcp> toolMcpList;
+
+            /**
+             * 工具执行方式
+             * <p>默认 {@link ToolExecutionMode#SPRING_AI}，保持原有能力：
+             * 工具配置在 ChatModel 上由 Spring AI 执行。无法 {@link com.google.adk.runner.Runner} 的插件功能的工具回调。
+             * 测试请见{@link MyTestPlugin#beforeToolCallback(BaseTool, Map, ToolContext)}
+             * </p>
+             * <p>配置为 {@link ToolExecutionMode#ADK} 时，工具会适配成 ADK BaseTool
+             * 注册到 LlmAgent，由 ADK 执行，可触发插件功能回调。</p>
+             */
+            private ToolExecutionMode toolExecutionMode = ToolExecutionMode.SPRING_AI;
 
             /**
              * 工具MCP配置

@@ -3,6 +3,7 @@ package com.csl.domain.agent.service.armory.node;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
@@ -66,13 +67,29 @@ public class ChatModelNode extends AbstractArmorySupport {
             }
         }
 
+        // 工具执行方式：默认保持原有能力（由 Spring AI 内部执行）
+        ToolExecutionMode toolExecutionMode = chatModelConfig.getToolExecutionMode() == null
+                ? ToolExecutionMode.SPRING_AI : chatModelConfig.getToolExecutionMode();
+        // 存储工具执行方式，供后续节点使用
+        dynamicContext.setToolExecutionMode(toolExecutionMode);
+        // 存储工具回调列表，供 AgentNode 在 ADK 模式下适配成 BaseTool
+        dynamicContext.setToolCallbackList(toolCallbackList);
+
+        OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
+                .model(chatModelConfig.getModelName());
+        if (toolExecutionMode == ToolExecutionMode.ADK) {
+            // ADK 模式：工具改由 LlmAgent 执行，ChatModel 上不配置工具，
+            // 并关闭 Spring AI 的内部工具执行，让 function call 返回给 ADK。
+            optionsBuilder.internalToolExecutionEnabled(false);
+        } else {
+            // 原有能力：工具配置在 ChatModel 上，由 Spring AI 内部执行。
+            optionsBuilder.toolCallbacks(toolCallbackList);
+        }
+
         // 创建会话模型
         ChatModel chatModel = OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
-                .defaultOptions(OpenAiChatOptions.builder()
-                        .model(chatModelConfig.getModelName())
-                        .toolCallbacks(toolCallbackList)
-                        .build())
+                .defaultOptions(optionsBuilder.build())
                 .build();
         // 存储到上下文,供后续节点使用
         dynamicContext.setChatModel(chatModel);

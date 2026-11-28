@@ -3,6 +3,7 @@ package com.csl.domain.agent.service.armory.factory;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.node.RootNode;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
@@ -12,6 +13,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -73,6 +75,14 @@ public class DefaultArmoryFactory {
          * 共享数据
          */
         private final Map<String, Object> data = new HashMap<>();
+        /**
+         * 工具回调列表（Spring AI 格式）
+         */
+        private List<ToolCallback> toolCallbackList = new ArrayList<>();
+        /**
+         * 工具执行方式，默认保持原有能力：由 Spring AI 内部执行
+         */
+        private ToolExecutionMode toolExecutionMode = ToolExecutionMode.SPRING_AI;
 
         /**
          * 写入共享数据。
