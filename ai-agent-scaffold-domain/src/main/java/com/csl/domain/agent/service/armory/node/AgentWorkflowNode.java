@@ -24,7 +24,7 @@ import java.util.List;
  * @Date 2026/11/27 16:40
  * @Description: 智能体工作流节点
  */
-@Service
+@Service("agentWorkflowNode")
 @Slf4j
 @RequiredArgsConstructor
 public class AgentWorkflowNode extends AbstractArmorySupport {
@@ -52,10 +52,17 @@ public class AgentWorkflowNode extends AbstractArmorySupport {
         AiAgentConfigTableVO aiAgentConfigTableVO = requestParameter.getAiAgentConfigTableVO();
         List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = aiAgentConfigTableVO.getModule().getAgentWorkflows();
 
-        if (CollectionUtils.isEmpty(agentWorkflows)) {
-           router(requestParameter, dynamicContext);
+        // 如果没有配置智能体工作流，或者当前步骤索引大于等于工作流列表大小，则流转到执行节点
+        if (CollectionUtils.isEmpty(agentWorkflows) || dynamicContext.getCurrentStepIndex() >= agentWorkflows.size()) {
+            dynamicContext.setCurrentAgentWorkflow(null);
+            return router(requestParameter, dynamicContext);
         }
-        dynamicContext.setAgentWorkflows(agentWorkflows);
+
+        // 设置当前智能体工作流
+        dynamicContext.setCurrentAgentWorkflow(agentWorkflows.get(dynamicContext.getCurrentStepIndex()));
+        // 步骤值增加用于切换到下一个工作流
+        dynamicContext.addStepIndex();
+
         return router(requestParameter, dynamicContext);
     }
 
@@ -74,27 +81,24 @@ public class AgentWorkflowNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        // 获取智能体工作流列表
-        List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
-        // 没有配置智能体工作流，说明只配置了简单的智能体 直接流转到执行节点
-        if (CollectionUtils.isEmpty(agentWorkflows)) {
+        // 根据工作流类型返回对应的策略处理器
+        AiAgentConfigTableVO.Module.AgentWorkflow currentAgentWorkflow = dynamicContext.getCurrentAgentWorkflow();
+
+        // 如果没有配置工作流说明只配置了一个或多个智能体但是没有使用工作流模式，直接使用配置里的 runner 指定的智能体
+        if (null == currentAgentWorkflow) {
             return runnerNode;
         }
-        // 获取第一个智能体工作流
-        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.get(0);
-
         // 根据工作流类型返回对应的策略处理器
-        AgentTypeEnum agentTypeEnum = AgentTypeEnum.getType(agentWorkflow.getType());
-        if (null == agentTypeEnum){
+        AgentTypeEnum agentTypeEnum = AgentTypeEnum.getType(currentAgentWorkflow.getType());
+        if (null == agentTypeEnum) {
             throw new AgentException("智能体工作流类型不存在!");
         }
         // 根据节点类型返回对应的策略处理器
-        String node = agentTypeEnum.getNode();
-        return switch (node) {
+        return switch (agentTypeEnum.getNode()) {
             case "loopAgentNode" -> loopAgentNode;
             case "parallelAgentNode" -> parallelAgentNode;
             case "sequentialAgentNode" -> sequentialAgentNode;
-            default -> defaultStrategyHandler;
+            default -> runnerNode;
         };
     }
 }

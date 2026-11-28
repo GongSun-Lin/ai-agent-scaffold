@@ -2,8 +2,9 @@
 spring:
   config:
     import:
-      - classpath:agent/test-agent.yml
-      - classpath:agent/only-one-agent.yml
+#      - classpath:agent/test-agent.yml
+#      - classpath:agent/only-one-agent.yml
+      - classpath:agent/parallel_research_app.yml
   jackson:
     time-zone: GMT+8
     date-format: yyyy-MM-dd HH:mm:ss

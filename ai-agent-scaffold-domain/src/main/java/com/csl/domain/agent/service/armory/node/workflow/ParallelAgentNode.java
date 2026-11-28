@@ -3,18 +3,14 @@ package com.csl.domain.agent.service.armory.node.workflow;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
-import com.csl.domain.agent.model.valobj.enums.AgentTypeEnum;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
-import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
-import com.google.adk.agents.LoopAgent;
 import com.google.adk.agents.ParallelAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -44,14 +40,12 @@ public class ParallelAgentNode extends AbstractArmorySupport {
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         log.info("Ai Agent 装配操作 - ParallelAgentNode");
 
-        List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
-        // 移除并获取第一个工作流
-        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.remove(0);
+        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = dynamicContext.getCurrentAgentWorkflow();
         // 获取子代理名称列表
         List<String> subAgentNames = agentWorkflow.getSubAgents();
         // 根据名称列表查询子代理列表
         List<BaseAgent> subAgents = dynamicContext.queryAgentList(subAgentNames);
-        // 创建循环智能体
+        // 创建并行智能体
         ParallelAgent parallelAgent =
                 ParallelAgent.builder()
                         .name(agentWorkflow.getName())
@@ -79,26 +73,7 @@ public class ParallelAgentNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        // 根据工作流类型返回对应的策略处理器
-        List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
-
-        // 如果没有工作流则返回默认处理器
-        if (CollectionUtils.isEmpty(agentWorkflows)) {
-            return defaultStrategyHandler;
-        }
-
-        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.get(0);
-        // 根据工作流类型返回对应的策略处理器
-        AgentTypeEnum agentTypeEnum = AgentTypeEnum.getType(agentWorkflow.getType());
-        if (null == agentTypeEnum) {
-            throw new AgentException("智能体工作流类型不存在!");
-        }
-
-        String node = agentTypeEnum.getNode();
-        //  使用 Spring 容器获取对应的节点处理器 防止循环依赖问题
-        return switch (node) {
-            case "loopAgentNode", "sequentialAgentNode" -> getBean(node);
-            default -> defaultStrategyHandler;
-        };
+        // 返回智能体工作流节点处理器
+        return getBean("agentWorkflowNode");
     }
 }

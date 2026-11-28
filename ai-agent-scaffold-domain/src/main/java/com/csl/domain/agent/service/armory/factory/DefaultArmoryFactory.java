@@ -15,6 +15,7 @@ import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @Description: 默认工厂
@@ -61,9 +62,13 @@ public class DefaultArmoryFactory {
          */
         private final Map<String, BaseAgent> agentGroups = new HashMap<>();
         /**
-         * 智能体工作流集合
+         * 当前执行的智能体工作流
          */
-        private List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows;
+        private AiAgentConfigTableVO.Module.AgentWorkflow currentAgentWorkflow;
+        /**
+         * 当前执行的智能体工作流的步骤索引
+         */
+        private AtomicInteger currentStepIndex = new AtomicInteger(0);
         /**
          * 共享数据
          */
@@ -107,5 +112,18 @@ public class DefaultArmoryFactory {
                     .filter(Objects::nonNull)
                     .toList();
         }
+        /**
+         * 增加步骤索引
+         */
+        public void addStepIndex() {
+            currentStepIndex.incrementAndGet();
+        }
+        /**
+         * 获取步骤索引
+         */
+        public int getCurrentStepIndex() {
+            return currentStepIndex.get();
+        }
+
     }
 }

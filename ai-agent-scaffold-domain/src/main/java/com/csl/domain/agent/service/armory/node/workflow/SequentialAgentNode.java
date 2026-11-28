@@ -44,14 +44,12 @@ public class SequentialAgentNode extends AbstractArmorySupport {
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         log.info("Ai Agent 装配操作 - SequentialAgentNode");
 
-        List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
-        // 移除并获取第一个工作流
-        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.remove(0);
+        AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = dynamicContext.getCurrentAgentWorkflow();
         // 获取子代理名称列表
         List<String> subAgentNames = agentWorkflow.getSubAgents();
         // 根据名称列表查询子代理列表
         List<BaseAgent> subAgents = dynamicContext.queryAgentList(subAgentNames);
-        // 创建循环智能体
+        // 创建顺序智能体
         SequentialAgent sequentialAgent =
                 SequentialAgent.builder()
                         .name(agentWorkflow.getName())
@@ -79,6 +77,7 @@ public class SequentialAgentNode extends AbstractArmorySupport {
      */
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        return runnerNode;
+        // 返回智能体工作流节点处理器
+        return getBean("agentWorkflowNode");
     }
 }

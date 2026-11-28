@@ -75,4 +75,25 @@ public class AiAgentAutoConfigTest {
         new CountDownLatch(1).await();
 
     }
+
+    @Test
+    public void test_agent02() throws InterruptedException {
+        AiAgentRegisterVO aiAgentRegisterVO = applicationContext.getBean("100002", AiAgentRegisterVO.class);
+
+        String appName = aiAgentRegisterVO.getAppName();
+        InMemoryRunner runner = aiAgentRegisterVO.getRunner();
+
+        Session session = runner.sessionService()
+                .createSession(appName, "csl123")
+                .blockingGet();
+        Content userMsg = Content.fromParts(Part.fromText("你有什么能力？"));
+
+        Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
+
+        List<String> outputs = new ArrayList<>();
+        flowable.blockingForEach(event-> outputs.add(event.stringifyContent()));
+
+        log.info("outputs: {}", outputs);
+
+    }
 }
