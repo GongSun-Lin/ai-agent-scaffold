@@ -23,10 +23,12 @@ ai:
                     api-key-location: header
                     authorization-header-name: Authorization
                     request-timeout: 50000
+                - local:
+                    name: myToolCallbackTest
             agents:
               - name: onlyAgent
-                description: 鱼皮学习项目计划
+                description: 单一助手
                 instruction: |
-                  通过百度检索鱼皮编程实战项目，并根据检索内容，针对初学用户给出学习计划。
+                  你是一个乐于助人的助手，请根据用户的问题给出详细的回答。
             runner:
               agent-name: onlyAgent

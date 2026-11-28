@@ -118,6 +118,7 @@ public class AiAgentConfigTableVO {
             public static class ToolMcp {
                 private SSEServerParameters sse;
                 private StdioServerParameters stdio;
+                private LocalServerParameters local;
 
                 /**
                  * SSE服务器参数
@@ -167,7 +168,7 @@ public class AiAgentConfigTableVO {
                 }
 
                 /**
-                 * Stdio服务器参数 本地 jar 包、工具或 python 编写等调用
+                 * Stdio服务器参数 支持 Node / JS 包、本地 jar、Python命令、Go/Rust/C++ 等语言编写好的可执行文件
                  */
                 @Data
                 public static class StdioServerParameters {
@@ -200,6 +201,17 @@ public class AiAgentConfigTableVO {
                         private Map<String, String> env;
 
                     }
+                }
+
+                /**
+                 * 本地工具参数
+                 */
+                @Data
+                public static class LocalServerParameters{
+                    /**
+                     * 工具服务 Bean 名称
+                     */
+                    private String name;
                 }
 
             }
