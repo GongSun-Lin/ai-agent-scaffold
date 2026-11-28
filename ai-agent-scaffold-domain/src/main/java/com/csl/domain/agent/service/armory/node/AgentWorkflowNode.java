@@ -12,12 +12,9 @@ import com.csl.domain.agent.service.armory.node.workflow.SequentialAgentNode;
 import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
-import com.google.adk.agents.LlmAgent;
-import com.google.adk.models.springai.SpringAI;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -34,6 +31,7 @@ public class AgentWorkflowNode extends AbstractArmorySupport {
     private final LoopAgentNode loopAgentNode;
     private final SequentialAgentNode sequentialAgentNode;
     private final ParallelAgentNode parallelAgentNode;
+    private final RunnerNode runnerNode;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -55,7 +53,7 @@ public class AgentWorkflowNode extends AbstractArmorySupport {
         List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = aiAgentConfigTableVO.getModule().getAgentWorkflows();
 
         if (CollectionUtils.isEmpty(agentWorkflows)) {
-            throw new AgentException("智能体工作流配置为空!");
+           router(requestParameter, dynamicContext);
         }
         dynamicContext.setAgentWorkflows(agentWorkflows);
         return router(requestParameter, dynamicContext);
@@ -78,6 +76,10 @@ public class AgentWorkflowNode extends AbstractArmorySupport {
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         // 获取智能体工作流列表
         List<AiAgentConfigTableVO.Module.AgentWorkflow> agentWorkflows = dynamicContext.getAgentWorkflows();
+        // 没有配置智能体工作流，说明只配置了简单的智能体 直接流转到执行节点
+        if (CollectionUtils.isEmpty(agentWorkflows)) {
+            return runnerNode;
+        }
         // 获取第一个智能体工作流
         AiAgentConfigTableVO.Module.AgentWorkflow agentWorkflow = agentWorkflows.get(0);
 

@@ -20,12 +20,16 @@ ai:
                     base-uri: https://appbuilder.baidu.com
                     sse-endpoint: /v2/ai_search/mcp
                     api-key: ${BAIDU_QIANFAN_KEY}
+                    api-key-location: header
                     request-timeout: 5000
-                - sse:
-                   name: baidu-map
-                   base-uri: https://mcp.map.baidu.com
-                   sse-endpoint: /mcp?ak=${BAIDU_MAP_KAIFANG_API_KEY}
-                   request-timeout: 5000
+#                - sse:
+#                    name: baidu-map
+#                    base-uri: https://mcp.map.baidu.com
+#                    sse-endpoint: /mcp
+#                    api-key: ${BAIDU_MAP_KAIFANG_API_KEY}
+#                    api-key-location: query
+#                    api-key-query-param: ak
+#                    request-timeout: 5000
             agents:
               - name: CodeWriterAgent
                 description: Writes initial Java code based on a specification.
@@ -90,3 +94,5 @@ ai:
                   - CodeWriterAgent
                   - CodeReviewerAgent
                   - CodeRefactorerAgent
+            runner:
+              agent-name: CodePipelineAgent

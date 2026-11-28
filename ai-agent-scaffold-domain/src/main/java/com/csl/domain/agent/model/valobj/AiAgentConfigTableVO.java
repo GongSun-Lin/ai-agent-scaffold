@@ -1,5 +1,6 @@
 package com.csl.domain.agent.model.valobj;
 
+import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
 import lombok.Data;
 
 import java.util.List;
@@ -67,6 +68,10 @@ public class AiAgentConfigTableVO {
          * 智能体工作流列表
          */
         private List<AgentWorkflow> agentWorkflows;
+        /**
+         * 运行器配置
+         */
+        private Runner runner;
 
         /**
          * AI API 配置 参考：{@link org.springframework.ai.openai.api.OpenAiApi}
@@ -95,7 +100,7 @@ public class AiAgentConfigTableVO {
          * 模型配置
          */
         @Data
-        public static class ChatModel{
+        public static class ChatModel {
             /**
              * 模型名称
              */
@@ -136,6 +141,25 @@ public class AiAgentConfigTableVO {
                      * <p>非必填项有些 MCP 服务不需要认证</p>
                      */
                     private String apiKey;
+                    /**
+                     * 鉴权信息的位置：header / query，默认 header
+                     */
+                    private McpApiKeyLocation apiKeyLocation = McpApiKeyLocation.HEADER;
+                    /**
+                     * 鉴权位置为 query 时使用的查询参数名，默认 api_key
+                     * <p>例如百度地图为 ak</p>
+                     */
+                    private String apiKeyQueryParam = "api_key";
+                    /**
+                     * 鉴权前缀
+                     * <p>为 null 时按位置取默认值：header 模式为 "Bearer "，query 模式无前缀</p>
+                     * <p>配置为空串表示不加任何前缀</p>
+                     */
+                    private String apiKeyPrefix;
+                    /**
+                     * 鉴权请求头部名称 只有请求方式为 header 时有效
+                     */
+                    private String authorizationHeaderName = "Authorization";
                     /**
                      * 请求超时时间
                      */
@@ -231,5 +255,12 @@ public class AiAgentConfigTableVO {
             private Integer maxIterations = 3;
         }
 
+        /**
+         * 运行器配置 指定运行哪个智能体
+         */
+        @Data
+        public static class Runner {
+            private String agentName;
+        }
     }
 }

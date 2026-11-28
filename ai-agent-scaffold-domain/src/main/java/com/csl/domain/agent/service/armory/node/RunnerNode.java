@@ -5,12 +5,15 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
-import com.google.adk.agents.SequentialAgent;
+import com.google.adk.agents.BaseAgent;
 import com.google.adk.runner.InMemoryRunner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
 /**
@@ -45,9 +48,8 @@ public class RunnerNode extends AbstractArmorySupport {
         String agentId = agent.getAgentId();
         String agentName = agent.getAgentName();
         String agentDesc = agent.getAgentDesc();
-        // 获取上下文对象
-        SequentialAgent sequentialAgent = dynamicContext.getSequentialAgent();
-        InMemoryRunner runner = new InMemoryRunner(sequentialAgent,appName);
+
+        InMemoryRunner runner = getInMemoryRunner(dynamicContext, aiAgentConfigTableVO, appName);
 
         // 创建 AiAgent 注册对象
         AiAgentRegisterVO aiAgentRegisterVO = AiAgentRegisterVO.builder()
@@ -80,5 +82,32 @@ public class RunnerNode extends AbstractArmorySupport {
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         return defaultStrategyHandler;
+    }
+
+    /**
+     * @param dynamicContext
+     * @param aiAgentConfigTableVO
+     * @param appName
+     * @return com.google.adk.runner.@org.jspecify.annotations.NonNull InMemoryRunner
+     * @Description: 获取 InMemoryRunner
+     * @Author: 陈世流
+     * @Date: 2026/11/28 14:59
+     */
+    private static @NonNull InMemoryRunner getInMemoryRunner(DefaultArmoryFactory.DynamicContext dynamicContext, AiAgentConfigTableVO aiAgentConfigTableVO, String appName) {
+        // 获取上下文对象
+        AiAgentConfigTableVO.Module.Runner runnerConfig = aiAgentConfigTableVO.getModule().getRunner();
+
+        if (runnerConfig == null) {
+            log.error("应用{}的runner配置不能为空！", appName);
+            throw new AgentException(String.format("应用%s的runner配置不能为空！", appName));
+        }
+        // 获取智能体名称
+        String agentName = runnerConfig.getAgentName();
+        if (StringUtils.isBlank(agentName)) {
+            log.error("应用{}的runner不能为空！", appName);
+            throw new AgentException(String.format("应用%s的runner不能为空！", appName));
+        }
+        BaseAgent baseAgent = dynamicContext.getAgentGroups().get(agentName);
+        return new InMemoryRunner(baseAgent, appName);
     }
 }

@@ -9,7 +9,6 @@ import com.csl.domain.agent.service.armory.node.RunnerNode;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
-import com.google.adk.agents.ParallelAgent;
 import com.google.adk.agents.SequentialAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,9 +61,6 @@ public class SequentialAgentNode extends AbstractArmorySupport {
 
         // 将循环智能体添加到代理组
         dynamicContext.getAgentGroups().put(agentWorkflow.getName(), sequentialAgent);
-        dynamicContext.setSequentialAgent(sequentialAgent);
-        // 注册到 Spring 容器
-        registerBean(agentWorkflow.getName(), SequentialAgent.class, sequentialAgent);
         return router(requestParameter, dynamicContext);
     }
 
