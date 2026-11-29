@@ -1,4 +1,4 @@
-package com.csl.domain.agent.service.armory.tool;
+package com.csl.domain.agent.service.armory.matter.patch;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -136,7 +136,7 @@ public class SpringAiLlm extends BaseLlm {
         }
 
         if (!toolResponses.isEmpty()) {
-            // 工具结果必须单独作为 tool 消息返回，且要带上对应的 tool_call_id
+            // 工具结果必须单独作为 patch 消息返回，且要带上对应的 tool_call_id
             if (!text.isEmpty()) {
                 messages.add(new UserMessage(text.toString()));
             }

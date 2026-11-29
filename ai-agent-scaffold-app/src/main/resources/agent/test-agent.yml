@@ -14,22 +14,26 @@ ai:
               api-key: ${DEEPSEEK_API_KEY}
             chat-model:
               model-name: deepseek-flash
+              tool-execution-mode: spring_ai
               tool-mcp-list:
-                - sse:
+                - ignored-parameters:
+                    - model
+                  sse:
                     name: baidu-search
                     base-uri: https://appbuilder.baidu.com
                     sse-endpoint: /v2/ai_search/mcp
                     api-key: ${BAIDU_QIANFAN_KEY}
+                    authorization-header-name: Authorization
                     api-key-location: header
                     request-timeout: 5000
-#                - sse:
-#                    name: baidu-map
-#                    base-uri: https://mcp.map.baidu.com
-#                    sse-endpoint: /mcp
-#                    api-key: ${BAIDU_MAP_KAIFANG_API_KEY}
-#                    api-key-location: query
-#                    api-key-query-param: ak
-#                    request-timeout: 5000
+                - sse:
+                    name: baidu-map
+                    base-uri: https://mcp.map.baidu.com
+                    sse-endpoint: /mcp
+                    api-key: ${BAIDU_MAP_KAIFANG_API_KEY}
+                    api-key-location: query
+                    api-key-query-param: ak
+                    request-timeout: 5000
             agents:
               - name: CodeWriterAgent
                 description: Writes initial Java code based on a specification.

@@ -50,7 +50,9 @@
         <!-- AI 类-->
         <google-adk-version>1.9.0</google-adk-version>
         <!-- google-adk-spring-ai 0.8 开始支持的是 Spring AI 2.0-->
-        <google-adk-spring-ai-version>0.7.0</google-adk-spring-ai-version>
+        <google-adk-spring-ai-version>1.1.0</google-adk-spring-ai-version>
+<!--        <google-adk-spring-ai-version>0.7.0</google-adk-spring-ai-version>-->
+        <!-- Spring AI 支持 Spring Boot 3.x 的最新版本，Spring AI 2.x开始只支持 Spring Boot 4.x -->
         <spring-ai-version>1.1.8</spring-ai-version>
     </properties>
 

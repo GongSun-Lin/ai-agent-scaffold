@@ -10,6 +10,7 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
@@ -101,8 +102,11 @@ public class SSEToolMcpCreateServiceImpl implements ToolMcpCreateService {
                     sseConfig.getName(), baseUri, sseEndpoint, sseConfig.getApiKeyLocation(), e);
             throw new AgentException(String.format("工具 MCP [%s] 初始化失败：%s", sseConfig.getName(), rootCauseMessage(e)), e);
         }
+
         // 构建 SSE MCP 客户端
-        return new ToolCallback[0];
+        return SyncMcpToolCallbackProvider.builder()
+                .mcpClients(mcpSyncClient).build()
+                .getToolCallbacks();
     }
 
     /**

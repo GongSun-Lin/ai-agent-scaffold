@@ -109,7 +109,7 @@ public class LoopAgentTest {
         SequentialAgent iterativeWriterAgent =
                 SequentialAgent.builder()
                         .name(APP_NAME)
-                        .description("Writes an initial document and then iteratively refines it with critique using an exit tool.")
+                        .description("Writes an initial document and then iteratively refines it with critique using an exit patch.")
                         .subAgents(initialWriterAgent, refinementLoop)
                         .build();
 

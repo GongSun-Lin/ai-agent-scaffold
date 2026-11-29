@@ -36,7 +36,7 @@ public class LocalToolMcpCreateServiceImpl implements ToolMcpCreateService {
         if (localToolCallbackProvider == null) {
             throw new AgentException("不存在这个工具回调！");
         }
-        log.info("tool local mcp initialize {}", name);
+        log.info("patch local mcp initialize {}", name);
 
         return localToolCallbackProvider.getToolCallbacks();
     }

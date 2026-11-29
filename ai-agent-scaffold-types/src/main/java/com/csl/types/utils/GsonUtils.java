@@ -1,7 +1,6 @@
 package com.csl.types.utils;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.ThrowUtils;
@@ -9,6 +8,11 @@ import lombok.experimental.UtilityClass;
 import org.apache.commons.lang3.StringUtils;
 
 import java.lang.reflect.Type;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +40,13 @@ public class GsonUtils {
             .serializeNulls()
             // 禁掉 HTML 转义（默认会把 < > 转成 unicode）
             .disableHtmlEscaping()
+            // JDK 9+ 开始模块强封装：禁止 Gson 反射读写 java.* 内部字段，否则抛 InaccessibleObjectException
+            .addReflectionAccessFilter(ReflectionAccessFilter.BLOCK_INACCESSIBLE_JAVA)
+            // java.time 没有内置适配器，必须显式注册，否则会走反射读 Duration.seconds 而报错
+            .registerTypeAdapter(Duration.class, new DurationAdapter())
+            .registerTypeAdapter(Instant.class, new InstantAdapter())
+            .registerTypeAdapter(LocalDate.class, new LocalDateAdapter())
+            .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeAdapter())
             .create();
 
     /**
@@ -142,5 +153,62 @@ public class GsonUtils {
      */
     public static String toJson(Object obj) {
         return GSON.toJson(obj);
+    }
+
+    /** Duration 适配器：序列化为 ISO-8601 字符串，兼容数字毫秒反序列化 */
+    static final class DurationAdapter implements JsonSerializer<Duration>, JsonDeserializer<Duration> {
+        @Override
+        public JsonElement serialize(Duration src, Type type, JsonSerializationContext ctx) {
+            return new JsonPrimitive(src.toString());
+        }
+
+        @Override
+        public Duration deserialize(JsonElement json, Type type, JsonDeserializationContext ctx) {
+            JsonPrimitive primitive = json.getAsJsonPrimitive();
+            return primitive.isNumber() ? Duration.ofMillis(primitive.getAsLong()) : Duration.parse(primitive.getAsString());
+        }
+    }
+
+    /** Instant 适配器 */
+    static final class InstantAdapter implements JsonSerializer<Instant>, JsonDeserializer<Instant> {
+        @Override
+        public JsonElement serialize(Instant src, Type type, JsonSerializationContext ctx) {
+            return new JsonPrimitive(src.toString());
+        }
+
+        @Override
+        public Instant deserialize(JsonElement json, Type type, JsonDeserializationContext ctx) {
+            return Instant.parse(json.getAsString());
+        }
+    }
+
+    /** LocalDate 适配器 */
+    static final class LocalDateAdapter implements JsonSerializer<LocalDate>, JsonDeserializer<LocalDate> {
+        private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        @Override
+        public JsonElement serialize(LocalDate src, Type type, JsonSerializationContext ctx) {
+            return new JsonPrimitive(src.format(FORMATTER));
+        }
+
+        @Override
+        public LocalDate deserialize(JsonElement json, Type type, JsonDeserializationContext ctx) {
+            return LocalDate.parse(json.getAsString(), FORMATTER);
+        }
+    }
+
+    /** LocalDateTime 适配器 */
+    static final class LocalDateTimeAdapter implements JsonSerializer<LocalDateTime>, JsonDeserializer<LocalDateTime> {
+        private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        @Override
+        public JsonElement serialize(LocalDateTime src, Type type, JsonSerializationContext ctx) {
+            return new JsonPrimitive(src.format(FORMATTER));
+        }
+
+        @Override
+        public LocalDateTime deserialize(JsonElement json, Type type, JsonDeserializationContext ctx) {
+            return LocalDateTime.parse(json.getAsString(), FORMATTER);
+        }
     }
 }

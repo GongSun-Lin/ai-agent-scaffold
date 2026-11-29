@@ -16,7 +16,7 @@ public class LocalMcpServiceAssemblyConfig {
 
     /**
      * @param myTestMcpService
-     * @return org.springframework.ai.tool.ToolCallbackProvider
+     * @return org.springframework.ai.patch.ToolCallbackProvider
      * @Description: Bean 名称要和配置文件对上，否则装配时找不到对应的 Bean
      * @Author: 陈世流
      * @Date: 2026/11/28 17:15

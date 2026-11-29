@@ -1,7 +1,7 @@
 package com.csl.test.api.agent;
 
-import com.csl.domain.agent.service.armory.tool.SpringAiLlm;
-import com.csl.domain.agent.service.armory.tool.SpringAiTool;
+import com.csl.domain.agent.service.armory.matter.patch.SpringAiLlm;
+import com.csl.domain.agent.service.armory.matter.patch.SpringAiTool;
 import com.google.adk.agents.LlmAgent;
 import com.google.adk.plugins.BasePlugin;
 import com.google.adk.runner.InMemoryRunner;
@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SpringAiToolCallbackTest {
 
-    private static final String APP_NAME = "spring-ai-tool-test";
+    private static final String APP_NAME = "spring-ai-patch-test";
     private static final String USER_ID = "test-user";
 
     @Test
@@ -91,7 +91,7 @@ class SpringAiToolCallbackTest {
         assertFalse(Boolean.TRUE.equals(options.getInternalToolExecutionEnabled()));
         assertFalse(options.getToolCallbacks().isEmpty());
 
-        // 4. 第二次请求包含 tool 消息，且 tool_call_id 与模型返回的一致
+        // 4. 第二次请求包含 patch 消息，且 tool_call_id 与模型返回的一致
         ToolResponseMessage toolResponseMessage = chatModel.prompts.get(1).getInstructions().stream()
                 .filter(ToolResponseMessage.class::isInstance)
                 .map(ToolResponseMessage.class::cast)

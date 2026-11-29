@@ -136,6 +136,20 @@ public class AiAgentConfigTableVO {
                 private LocalServerParameters local;
 
                 /**
+                 * 调用该 MCP 服务提供的工具时，需要忽略的工具参数名。
+                 *
+                 * <p>部分 MCP 服务会声明一些可选参数，但当前账号/应用没有对应权限，
+                 * 而大模型可能会自动填充这些参数，导致服务端返回鉴权类错误。
+                 * 配置后会在大模型返回的工具参数中剔除这些字段。
+                 * 例如百度搜索 MCP 有个 model 参数可选，作用是把搜索的结果给模型进行二次总结。
+                 * 参数明明是可选的，可是你这里调用的大模型却把这个参数设置上去了，但是这个大模型在百度开放平台不存在或者你的帐号没有这个模型权限
+                 * 然后却调用了这个大模型救护导致报错。当前这个 ignoredParameters 属性就用来忽略一些可选的参数，仅在你调用 MCP 出现异常时使用
+                 * 否则无需关注。
+                 * </p>
+                 */
+                private List<String> ignoredParameters;
+
+                /**
                  * SSE服务器参数
                  */
                 @Data
@@ -222,7 +236,7 @@ public class AiAgentConfigTableVO {
                  * 本地工具参数
                  */
                 @Data
-                public static class LocalServerParameters{
+                public static class LocalServerParameters {
                     /**
                      * 工具服务 Bean 名称
                      */

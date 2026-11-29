@@ -40,7 +40,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("你有什么工具能够使用？"));
+        Content userMsg = Content.fromParts(Part.fromText("查询一下佛山南海大学城明天的天气怎么样"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 
@@ -63,7 +63,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("请计算123+456的值是多少"));
+        Content userMsg = Content.fromParts(Part.fromText("请你使用搜索能力搜寻鱼皮的数据？"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 

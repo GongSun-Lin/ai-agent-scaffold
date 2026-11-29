@@ -8,6 +8,7 @@ import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
 import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpClientFactory;
+import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +21,9 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * @Author 陈世流
@@ -63,7 +66,17 @@ public class ChatModelNode extends AbstractArmorySupport {
             for (AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp : toolMcpList) {
                 ToolMcpCreateService toolMcpCreateService = defaultMcpClientFactory.getToolMcpCreateService(toolMcp);
                 ToolCallback[] toolCallbacks = toolMcpCreateService.buildToolCallback(toolMcp);
-                toolCallbackList.addAll(List.of(toolCallbacks));
+
+                // 部分 MCP 服务声明了当前应用无权限使用的可选参数，大模型自动填充会导致服务端报错，
+                // 这里按配置在调用前剔除这些参数（两种执行模式都生效）。
+                Set<String> ignoredParameters = CollectionUtils.isEmpty(toolMcp.getIgnoredParameters())
+                        ? Set.of() : new HashSet<>(toolMcp.getIgnoredParameters());
+
+                for (ToolCallback toolCallback : toolCallbacks) {
+                    toolCallbackList.add(ignoredParameters.isEmpty()
+                            ? toolCallback
+                            : new IgnoredParameterToolCallback(toolCallback, ignoredParameters));
+                }
             }
         }
 

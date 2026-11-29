@@ -1,4 +1,4 @@
-package com.csl.domain.agent.service.armory.tool;
+package com.csl.domain.agent.service.armory.matter.patch;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,6 +8,9 @@ import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.Schema;
 import com.google.genai.types.Type;
 import io.reactivex.rxjava3.core.Single;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 
@@ -33,6 +36,8 @@ import java.util.Optional;
  * @Date 2026/11/28 18:40
  */
 public class SpringAiTool extends BaseTool {
+
+    private static final Logger log = LoggerFactory.getLogger(SpringAiTool.class);
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -83,8 +88,10 @@ public class SpringAiTool extends BaseTool {
 
     private Map<String, Object> invoke(Map<String, Object> args) throws Exception {
         // Spring AI 的工具入参统一是 JSON 字符串
-        String output = toolCallback.call(OBJECT_MAPPER.writeValueAsString(args));
-        if (output == null || output.isBlank()) {
+        String input = OBJECT_MAPPER.writeValueAsString(args);
+        log.debug("ADK 执行工具 [{}]，入参：{}", name(), input);
+        String output = toolCallback.call(input);
+        if (StringUtils.isBlank(output)) {
             return new LinkedHashMap<>();
         }
         try {
@@ -100,9 +107,10 @@ public class SpringAiTool extends BaseTool {
      * 把 Spring AI 工具定义转换为 ADK 的 FunctionDeclaration。
      */
     private static FunctionDeclaration buildDeclaration(ToolDefinition definition) {
+        definition.description();
         FunctionDeclaration.Builder builder = FunctionDeclaration.builder()
                 .name(definition.name())
-                .description(definition.description() == null ? "" : definition.description());
+                .description(definition.description());
 
         Schema parameters = parseInputSchema(definition.inputSchema());
         if (parameters != null) {
