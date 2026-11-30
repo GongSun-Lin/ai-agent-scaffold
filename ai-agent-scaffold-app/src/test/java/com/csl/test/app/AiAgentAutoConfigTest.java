@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -63,7 +63,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("请你创建一份PDF文件，里面就写这是测试内容几个字即可"));
+        Content userMsg = Content.fromParts(Part.fromText("请把chenshiliu转换为大写"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 

@@ -85,10 +85,9 @@ class SpringAiToolCallbackTest {
         // 2. 模型被调用了两次：第一次返回工具调用，第二次携带工具结果
         assertEquals(2, chatModel.prompts.size(), "模型应当被调用两次");
 
-        // 3. 第一次请求关闭了 Spring AI 的内部工具执行，交由 ADK 执行
+        // 3. 第一次请求声明了工具回调；Spring AI 2.1 起 ChatModel 不再内部执行工具，交由 ADK 执行
         assertTrue(chatModel.prompts.get(0).getOptions() instanceof ToolCallingChatOptions);
         ToolCallingChatOptions options = (ToolCallingChatOptions) chatModel.prompts.get(0).getOptions();
-        assertFalse(Boolean.TRUE.equals(options.getInternalToolExecutionEnabled()));
         assertFalse(options.getToolCallbacks().isEmpty());
 
         // 4. 第二次请求包含 patch 消息，且 tool_call_id 与模型返回的一致

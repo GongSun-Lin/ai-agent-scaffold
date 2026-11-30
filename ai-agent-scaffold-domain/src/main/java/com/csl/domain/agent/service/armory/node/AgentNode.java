@@ -8,6 +8,7 @@ import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiLlm;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiTool;
+import com.csl.domain.agent.service.armory.matter.patch.ToolExecutingChatModel;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.LlmAgent;
@@ -76,8 +77,9 @@ public class AgentNode extends AbstractArmorySupport {
                 agentBuilder.model(new SpringAiLlm(chatModel))
                         .tools(adkTools);
             } else {
-                // 原有能力：工具配置在 ChatModel 上，由 Spring AI 内部执行
-                agentBuilder.model(new SpringAI(chatModel));
+                // 原有能力：工具配置在 ChatModel 上，由 Spring AI 执行。
+                // Spring AI 2.1 起 ChatModel 不再内部执行工具，需用 ToolExecutingChatModel 恢复工具循环。
+                agentBuilder.model(new SpringAI(new ToolExecutingChatModel(chatModel)));
             }
 
             dynamicContext.getAgentGroups().put(agentConfig.getName(), agentBuilder.build());

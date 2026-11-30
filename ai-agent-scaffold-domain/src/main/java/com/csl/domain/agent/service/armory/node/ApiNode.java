@@ -6,9 +6,13 @@ import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.openai.api.OpenAiApi;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 import org.springframework.stereotype.Service;
 
 /**
@@ -40,15 +44,17 @@ public class ApiNode extends AbstractArmorySupport {
         AiAgentConfigTableVO configTableVO = requestParameter.getAiAgentConfigTableVO();
         AiAgentConfigTableVO.Module.AiApi aiApi = configTableVO.getModule().getAiApi();
 
-        // 构建 OpenAiApi 对象
-        OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl(aiApi.getBaseUrl())
+        // 构建 OpenAI 官方 SDK 客户端（Spring AI 2.x 已移除 OpenAiApi）
+        String baseUrl = resolveSdkBaseUrl(aiApi);
+        ClientOptions options = ClientOptions.builder()
+                .baseUrl(baseUrl)
                 .apiKey(aiApi.getApiKey())
-                .completionsPath(aiApi.getCompletionsPath())
-                .embeddingsPath(aiApi.getEmbeddingsPath())
+                .httpClient(SpringAiOpenAiHttpClient.builder().build())
                 .build();
+
+        OpenAIClient openAiClient = new OpenAIClientImpl(options);
         // 设置到动态上下文里面 供后续节点使用
-        dynamicContext.setOpenAiApi(openAiApi);
+        dynamicContext.setOpenAiClient(openAiClient);
         return router(requestParameter, dynamicContext);
     }
 
@@ -68,5 +74,21 @@ public class ApiNode extends AbstractArmorySupport {
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         return chatModelNode;
+    }
+
+    private String resolveSdkBaseUrl(AiAgentConfigTableVO.Module.AiApi aiApi) {
+        String baseUrl = StringUtils.removeEnd(aiApi.getBaseUrl(), "/");
+        String completionsPath = aiApi.getCompletionsPath();
+        if (StringUtils.isNotBlank(completionsPath) && completionsPath.endsWith("/chat/completions")) {
+            String prefix = completionsPath.substring(0, completionsPath.length() - "/chat/completions".length());
+            if (StringUtils.isNotBlank(prefix)) {
+                return baseUrl + prefix;
+            }
+        }
+        if (StringUtils.isNotBlank(completionsPath)) {
+            log.warn("自定义 completionsPath={} 无法映射到 OpenAI SDK 的固定端点，将使用 baseUrl={}",
+                    completionsPath, baseUrl);
+        }
+        return baseUrl;
     }
 }

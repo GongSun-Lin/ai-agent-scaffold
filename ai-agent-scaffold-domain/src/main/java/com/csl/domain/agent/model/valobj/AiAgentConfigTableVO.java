@@ -79,7 +79,7 @@ public class AiAgentConfigTableVO {
         private Runner runner;
 
         /**
-         * AI API 配置 参考：{@link org.springframework.ai.openai.api.OpenAiApi}
+         * AI API 配置 参考：{@link com.openai.client.OpenAIClient}
          */
         @Data
         public static class AiApi {

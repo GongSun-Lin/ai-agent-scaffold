@@ -17,8 +17,7 @@ spring:
     active: dev
   # 支持 swagger3
   mvc:
-    path-match:
-      matching-strategy: ant_path_matcher
+    # Boot 4 已移除 ant_path_matcher 选项，只保留默认的 path_pattern_parser
     format:
       date: yyyy-MM-dd HH:mm:ss
   # 数据库配置
@@ -152,13 +151,27 @@ cos:
     secretKey: ${application.cos.secretKey}
     region: ${application.cos.region}
     bucket: ${application.cos.bucket}
-# 接口文档配置
-knife4j: # knife4j的增强配置，不需要增强可以不配
-  enable: true    # 开启knife4j,无需添加@EnableKnife4j注解
-  setting:
-    language: zh_cn   #中文
-    swagger-model-name: 实体列表   #默认为: Swagger Models
+# 接口文档：springdoc 使用默认配置，文档地址 /swagger-ui/index.html
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: default
+      paths-to-match: /**
+      packages-to-scan: com.csl
 
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+  basic:
+    enable: true
+    username: admin
+    password: secret
 # TODO 枚举类包路径 按实际路径修改
 enums:
   package: com.csl.types.enums
@@ -169,139 +182,6 @@ rate-limit:
   # 注意：false 会让 Redis 抖动直接导致被限流保护的接口集体不可用，等于给 Redis 加硬依赖；
   # 仅适合「大促防刷 / 正在被攻击」时临时切换，不要作为默认值。
   fail-open: true
-
-# ============================================================================
-# Resilience4j 弹性配置（熔断 / 降级 / 重试 / 超时 / 舱壁）
-# 依赖：io.github.resilience4j:resilience4j-spring-boot3
-#
-# 一、基本用法
-#   1) 在需要保护的 Bean 方法上加注解，name 与下方 instances 的 key 对应：
-#        @CircuitBreaker(name = "demoSystem", fallbackMethod = "demoFallback")
-#        public BaseResponse<String> demo() { ... }
-#   2) 兜底方法写在同一个类（或父类）中，签名 = 原方法参数 + 一个 Throwable 参数，
-#      返回类型必须与原方法兼容：
-#        private BaseResponse<String> demoFallback(Throwable e) throws Throwable {
-#            if (e instanceof BusinessException be) {
-#                throw be; // 业务异常不降级，原样抛出
-#            }
-#            log.warn("demo 降级", e);
-#            return ResultUtils.error(ResponseCode.SYSTEM_ERROR, "服务繁忙，请稍后再试");
-#        }
-#   3) 熔断器打开时抛 CallNotPermittedException，方法异常时抛原始异常；
-#      fallback 参数写 Throwable 才能同时兜住这两种情况。
-#      若把异常参数收窄为 IOException，CallNotPermittedException 不会命中，
-#      熔断打开时就不会走兜底（需要额外为 CallNotPermittedException 配一个 fallback 方法）。
-#      不同下游依赖请使用不同 name，避免一个依赖的故障影响另一个依赖。
-#   4) 本项目的 @CrawlerDetect(+8) / @RateLimit(+9) / @RedisLock(+10) 切面位于外层，
-#      限流 429、反爬封禁不会进入熔断统计，也不会被 fallback 吞掉；
-#      方法体内的 BusinessException 由 fallback 方法判断并 rethrow。
-#   5) 手工降级：调用 CircuitBreaker.transitionToForcedOpenState() 强制打开熔断器，
-#      或通过 Actuator 的 /actuator/circuitbreakers 端点操作（需引入 actuator 并暴露端点）。
-#
-# 二、注意
-#   - Resilience4j 的 RateLimiter 是单 JVM 内存级，不是分布式；
-#     本项目的分布式限流仍由 @RateLimit + Redisson 负责，二者不要混用。
-#   - 重试只用于幂等操作；重试会额外消耗限流令牌，不要对非幂等写操作开启。
-#   - TimeLimiter 只对返回 CompletableFuture/CompletionStage/Mono 的异步方法生效；
-#     同步方法请使用 HTTP 客户端 / Redis / 数据库自身的超时配置。
-# ============================================================================
-resilience4j:
-  circuitbreaker:
-    # 熔断器切面顺序：数值越小越靠外。CB 应包住 Retry，避免一次重试被记成多次失败
-    circuit-breaker-aspect-order: 1
-    # 共享配置：instances 下未单独覆盖的属性都继承这里
-    configs:
-      default:
-        # 是否注册健康检查指标（需引入 spring-boot-starter-actuator）
-        register-health-indicator: true
-        # 滑动窗口类型：COUNT_BASED = 按最近 N 次调用统计；TIME_BASED = 按最近 N 秒统计
-        sliding-window-type: COUNT_BASED
-        # 窗口大小：COUNT_BASED 时为调用次数；TIME_BASED 时为秒数
-        sliding-window-size: 20
-        # 最小调用次数：窗口内样本不足时不会熔断，避免少量请求误判
-        minimum-number-of-calls: 10
-        # 失败率阈值（%）：窗口内失败率达到该值后进入 OPEN（打开 / 熔断）状态
-        failure-rate-threshold: 50
-        # 慢调用比例阈值（%）：慢调用占比达到该值后进入 OPEN；0 表示不启用慢调用熔断
-        slow-call-rate-threshold: 80
-        # 慢调用判定阈值：单次调用耗时超过该值记为一次慢调用
-        slow-call-duration-threshold: 1s
-        # 熔断打开后等待多久自动进入 HALF_OPEN（半开）状态进行探测
-        wait-duration-in-open-state: 10s
-        # 半开状态下允许放行的探测请求数
-        permitted-number-of-calls-in-half-open-state: 3
-        # 半开状态最长等待时间：超时仍未完成足够探测则重新打开
-        max-wait-duration-in-half-open-state: 5s
-        # 是否自动从 OPEN 转为 HALF_OPEN；false 则需要手动触发
-        automatic-transition-from-open-to-half-open-enabled: true
-        # 业务异常：不计入失败率 / 成功统计，避免业务报错误开熔断。
-        # 注意：ignore-exceptions 不会阻止 fallback 被调用！
-        # 防止 BusinessException 被兜底吞掉：在 fallback 方法内判断并 rethrow（见顶部示例），
-        # 或只给真正调用下游的窄方法加 @CircuitBreaker，让业务校验发生在熔断切面之外。
-        ignore-exceptions:
-          - com.csl.types.exception.BusinessException
-        # 可选：只把这些异常计为失败；配置后未列出的异常不会触发熔断
-        # record-exceptions:
-        #   - java.io.IOException
-        #   - java.util.concurrent.TimeoutException
-        # 可选：熔断器事件缓冲区大小（用于事件监听 / 监控）
-        # event-consumer-buffer-size: 100
-
-    # 实例名与 @CircuitBreaker(name = "...") 对应；空配置表示继承上面 configs.default
-    instances:
-      # {} 的实际作用是当前实例配置为空，请使用上面的默认配置 configs.default
-      # 非业务异常演示：IllegalStateException 等会计入失败率
-      demoSystem: { }
-      # 业务异常演示：BusinessException 被 ignore-exceptions 排除，不计入失败率
-      demoBusiness: { }
-
-  # 重试：仅用于幂等操作，且注意重试会放大下游流量
-  retry:
-    # 重试切面顺序：应位于 CircuitBreaker 内层（数值比 CB 大）
-    retry-aspect-order: 2
-    instances:
-      demo:
-        # 最大尝试次数（包含第一次调用）
-        max-attempts: 3
-        # 两次重试之间的固定等待时间
-        wait-duration: 500ms
-        # 是否启用指数退避：等待时间 = wait-duration * multiplier^(n-1)
-        enable-exponential-backoff: true
-        # 指数退避倍数
-        exponential-backoff-multiplier: 2
-        # 可选：指数退避的最大等待时间上限
-        # exponential-max-wait-duration: 5s
-        # 只对这些异常重试
-        retry-exceptions:
-          - java.io.IOException
-          - java.util.concurrent.TimeoutException
-        # 这些异常不重试（业务异常直接抛出）
-        ignore-exceptions:
-          - com.csl.types.exception.BusinessException
-        # 可选：重试耗尽后是否抛出 MaxRetriesExceededException；false 时抛出最后一次异常
-        # fail-after-max-attempts: false
-
-  # 超时：仅对异步返回类型生效（CompletableFuture / CompletionStage / Mono）
-  timelimiter:
-    # 超时切面顺序
-    time-limiter-aspect-order: 3
-    instances:
-      demo:
-        # 异步调用的最长执行时间
-        timeout-duration: 2s
-        # 超时后是否取消正在执行的 Future
-        cancel-running-future: true
-
-  # 舱壁：限制并发调用数，防止单个依赖耗尽线程池 / 连接池
-  bulkhead:
-    # 舱壁切面顺序
-    bulkhead-aspect-order: 4
-    instances:
-      demo:
-        # 允许同时执行的最大调用数（默认 SEMAPHORE 类型）
-        max-concurrent-calls: 20
-        # 达到并发上限后最多等待多久；超时直接拒绝
-        max-wait-duration: 100ms
 
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:

@@ -24,7 +24,7 @@
         <!-- MyBatis-Plus：排除 HikariCP，改用 Druid -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
             <exclusions>
                 <exclusion>
                     <groupId>com.zaxxer</groupId>
@@ -42,11 +42,6 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
-        </dependency>
-        <!-- 模型字段文档 -->
-        <dependency>
-            <groupId>io.swagger.core.v3</groupId>
-            <artifactId>swagger-annotations-jakarta</artifactId>
         </dependency>
 
         <dependency>
@@ -84,7 +79,7 @@
         <!-- Sa-Token：登录态 -->
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-spring-boot4-starter</artifactId>
         </dependency>
         <!-- Sa-Token 会话存 Redis（与 MVC 一致，支持重启/多节点） -->
         <dependency>

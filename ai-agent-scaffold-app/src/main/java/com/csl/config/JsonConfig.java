@@ -1,20 +1,20 @@
 package com.csl.config;
 
 import cn.hutool.core.date.DatePattern;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
 import com.csl.types.serialize.BigDecimalSerializer;
 import com.csl.types.serialize.TrimStringDeserializer;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.ext.javatime.deser.LocalDateDeserializer;
+import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
+import tools.jackson.databind.ext.javatime.deser.LocalTimeDeserializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
+import tools.jackson.databind.ext.javatime.ser.LocalTimeSerializer;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.ToStringSerializer;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -36,25 +36,25 @@ public class JsonConfig {
      * 添加 BigDecimal 保留两位小数的配置
      */
     @Bean
-    @SuppressWarnings("unchecked")
-    public Jackson2ObjectMapperBuilderCustomizer jackson2ObjectMapperBuilderCustomizer() {
+    public JsonMapperBuilderCustomizer jsonMapperBuilderCustomizer() {
         return builder -> {
             // 日期格式化
             DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern(DatePattern.NORM_DATETIME_PATTERN);
             DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern(DatePattern.NORM_TIME_PATTERN);
             DateTimeFormatter DateFormatter = DateTimeFormatter.ofPattern(DatePattern.NORM_DATE_PATTERN);
 
-            builder.featuresToDisable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
+            // Jackson 3 中该特性由 DeserializationFeature 迁移到 DateTimeFeature
+            builder.disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
 
             SimpleModule module = new SimpleModule("globalJsonModule");
             // 添加 Long 转 json 字符串的配置
             module.addSerializer(Long.class, ToStringSerializer.instance);
             module.addSerializer(Long.TYPE, ToStringSerializer.instance);
             // 添加 BigInteger 转 json 字符串的配置
-             module.addSerializer(BigInteger.class, ToStringSerializer.instance);
+            module.addSerializer(BigInteger.class, ToStringSerializer.instance);
             // 添加 BigDecimal 转 json 字符串的配置
             module.addSerializer(BigDecimal.class, BigDecimalSerializer.instance);
-            module.addSerializer(LocalDateTime.class,  new LocalDateTimeSerializer(dateTimeFormatter));
+            module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(dateTimeFormatter));
             // 添加 LocalDateTime 反序列化配置
             module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(dateTimeFormatter));
             // 添加 LocalDate 格式化配置
@@ -69,7 +69,7 @@ public class JsonConfig {
             module.addDeserializer(String.class, new TrimStringDeserializer());
 
             // 添加模块
-            builder.modulesToInstall(modules -> modules.add(module));
+            builder.addModule(module);
         };
     }
 }

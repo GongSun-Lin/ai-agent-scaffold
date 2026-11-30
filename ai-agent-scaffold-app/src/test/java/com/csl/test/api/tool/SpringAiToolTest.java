@@ -9,7 +9,10 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 
 import java.net.http.HttpRequest;
 import java.time.Duration;
@@ -20,14 +23,16 @@ public class SpringAiToolTest {
     private static final String API_KEY = "xxx";
 
     public static void main(String[] args) {
-        OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl("https://api.deepseek.com")
+        OpenAIClient openAiClient = new OpenAIClientImpl(ClientOptions.builder()
+                .baseUrl("https://api.deepseek.com/v1")
                 .apiKey("xxx")
-                .build();
+                .httpClient(SpringAiOpenAiHttpClient.builder().build())
+                .build());
 
         ChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(openAiApi)
-                .defaultOptions(OpenAiChatOptions.builder()
+                .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
+                .options(OpenAiChatOptions.builder()
                         .model("deepseek-flash")
                         .toolCallbacks(SyncMcpToolCallbackProvider.builder()
                                 .mcpClients(streamableMcpClient()).build()

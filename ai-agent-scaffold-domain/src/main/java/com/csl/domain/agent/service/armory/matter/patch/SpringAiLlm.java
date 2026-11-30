@@ -7,39 +7,23 @@ import com.google.adk.models.BaseLlmConnection;
 import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.adk.tools.BaseTool;
-import com.google.genai.types.Blob;
-import com.google.genai.types.Content;
-import com.google.genai.types.FileData;
-import com.google.genai.types.FunctionCall;
-import com.google.genai.types.FunctionDeclaration;
-import com.google.genai.types.FunctionResponse;
-import com.google.genai.types.Part;
-import com.google.genai.types.Schema;
+import com.google.genai.types.*;
 import io.reactivex.rxjava3.core.Flowable;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.ToolResponseMessage;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.messages.*;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
-import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 
 /**
@@ -48,14 +32,14 @@ import java.util.function.Function;
  * <p>官方 {@code google-adk-spring-ai} 的 {@code SpringAI} 适配器存在两个限制，导致 ADK
  * 的工具回调（如 {@code beforeToolCallback}）不会触发：
  * <ol>
- *     <li>没有关闭 Spring AI 的内部工具执行（{@code internalToolExecutionEnabled} 默认 true），
+ *     <li>Spring AI 2.1 之前未关闭内部工具执行（{@code internalToolExecutionEnabled} 默认 true），
  *     模型返回的 function call 会被 Spring AI 直接执行并循环，ADK 看不到工具调用；</li>
  *     <li>把 ADK 的 {@code functionResponse} 转回 Spring AI 消息时会直接丢弃，ADK 执行完工具后
  *     无法把结果回传给模型。</li>
  * </ol>
  *
- * <p>本适配器关闭 Spring AI 内部工具执行，让工具调用回到 ADK 的流程（从而触发
- * {@code beforeToolCallback}/{@code afterToolCallback}），并完整支持 functionResponse 到
+ * <p>Spring AI 2.1 起 ChatModel 已不再内部执行工具；本适配器的作用是让工具调用回到 ADK 的流程
+ * （从而触发 {@code beforeToolCallback}/{@code afterToolCallback}），并完整支持 functionResponse 到
  * Spring AI {@link ToolResponseMessage} 的转换。
  *
  * <p>仅在配置 {@code toolExecutionMode = ADK} 时使用；默认仍使用官方
@@ -226,11 +210,16 @@ public class SpringAiLlm extends BaseLlm {
     /**
      * 构造 Spring AI 请求选项。
      *
-     * <p>必须显式关闭 Spring AI 的内部工具执行，让 ADK 负责执行工具。
+     * <p>Spring AI 2.1 起 ChatModel 不再内部执行工具，function call 会原样返回给 ADK，
+     * 由 ADK 负责执行工具，因此这里只需要声明工具。
      */
     private ChatOptions toChatOptions(LlmRequest llmRequest) {
-        ToolCallingChatOptions.Builder builder = ToolCallingChatOptions.builder()
-                .internalToolExecutionEnabled(false);
+        // OpenAiChatModel.createRequest 会把 Prompt.options 强转为 OpenAiChatOptions，
+        // 因此不能使用通用的 ToolCallingChatOptions.builder()（会构建出 DefaultToolCallingChatOptions）。
+        // 优先从模型默认 options 派生，保留 model 等配置；否则退化为新的 OpenAiChatOptions。
+        OpenAiChatOptions.Builder builder = chatModel.getOptions() instanceof OpenAiChatOptions defaults
+                ? defaults.mutate()
+                : OpenAiChatOptions.builder();
 
         List<ToolCallback> toolCallbacks = toToolCallbacks(llmRequest.tools());
         if (!toolCallbacks.isEmpty()) {
@@ -253,7 +242,7 @@ public class SpringAiLlm extends BaseLlm {
     /**
      * 把 ADK 的工具声明转换为 Spring AI 的 ToolCallback。
      *
-     * <p>因为关闭了内部执行，这里的 callback 只会被用于向模型声明工具，不会真正执行；
+     * <p>Spring AI 2.1 起 ChatModel 不会内部执行工具，这里的 callback 只用于向模型声明工具；
      * 真正的执行由 ADK 调用 {@link BaseTool#runAsync} 完成。
      */
     private List<ToolCallback> toToolCallbacks(Map<String, BaseTool> tools) {

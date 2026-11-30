@@ -12,7 +12,7 @@ import org.redisson.config.ClusterServersConfig;
 import org.redisson.config.Config;
 import org.redisson.config.SentinelServersConfig;
 import org.redisson.config.SingleServerConfig;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -98,7 +98,7 @@ public class RedissonConfig {
     private int subscriptionConnectionMinimumIdleSize = 1;
 
     @Bean(destroyMethod = "shutdown")
-    public RedissonClient redissonClient(RedisProperties properties) {
+    public RedissonClient redissonClient(DataRedisProperties properties) {
         Config config = new Config();
 
         // Redisson 4.x 统一在 Config 上配置认证信息
@@ -112,8 +112,8 @@ public class RedissonConfig {
         int commandTimeout = toMillis(properties.getTimeout(), DEFAULT_COMMAND_TIMEOUT);
         int connectTimeout = toMillis(properties.getConnectTimeout(), DEFAULT_CONNECT_TIMEOUT);
 
-        RedisProperties.Cluster cluster = properties.getCluster();
-        RedisProperties.Sentinel sentinel = properties.getSentinel();
+        DataRedisProperties.Cluster cluster = properties.getCluster();
+        DataRedisProperties.Sentinel sentinel = properties.getSentinel();
 
         if (cluster != null && CollectionUtils.isNotEmpty(cluster.getNodes())) {
             // 集群模式：cluster 只支持 0 号库，不支持切换数据库

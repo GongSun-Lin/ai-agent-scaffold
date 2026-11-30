@@ -1,26 +1,24 @@
 package com.csl.trigger.http.controller;
 
 import com.csl.api.dto.request.file.UploadFileRequest;
+import com.csl.api.response.BaseResponse;
+import com.csl.api.response.ResultUtils;
 import com.csl.domain.common.model.valobj.FileUploadCmd;
 import com.csl.domain.common.service.FileService;
 import com.csl.domain.user.model.entity.User;
 import com.csl.trigger.http.context.UserContext;
 import com.csl.types.annotation.RateLimit;
-import com.csl.api.response.BaseResponse;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.enums.file.FileUploadBizEnum;
 import com.csl.types.exception.BusinessException;
 import com.csl.types.exception.ThrowUtils;
-import com.csl.api.response.ResultUtils;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -49,7 +47,7 @@ public class FileController {
     @RateLimit(key = "'uploadFile:' + (#uploadFileRequest != null && #uploadFileRequest.biz != null ? #uploadFileRequest.biz.value : 'unknown')")
     @Operation(summary = "文件上传", description = "上传文件到腾讯云COS，返回文件可访问地址")
     public BaseResponse<String> uploadFile(
-            @RequestPart("file") @Schema(type = "string", format = "binary", description = "上传的文件") MultipartFile multipartFile,
+             MultipartFile multipartFile,
             UploadFileRequest uploadFileRequest) {
         ThrowUtils.throwIf(uploadFileRequest == null, ResponseCode.PARAMS_ERROR);
 

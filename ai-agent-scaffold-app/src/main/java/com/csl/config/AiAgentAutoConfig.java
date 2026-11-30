@@ -7,7 +7,7 @@ import com.csl.types.utils.GsonUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.ApplicationEvent;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 @EnableConfigurationProperties(AiAgentAutoConfigProperties.class)
 @RequiredArgsConstructor
-public class AiAgentAutoConfig implements ApplicationListener<ApplicationEvent> {
+public class AiAgentAutoConfig implements ApplicationListener<ApplicationReadyEvent> {
     private final AiAgentAutoConfigProperties properties;
     private final IArmoryService armoryService;
     private final AtomicBoolean initialized = new AtomicBoolean(false);
@@ -35,8 +35,8 @@ public class AiAgentAutoConfig implements ApplicationListener<ApplicationEvent> 
      * @param event the event to respond to
      */
     @Override
-    public void onApplicationEvent(ApplicationEvent event) {
-        // 保证装配链只执行一次，避免每次 ApplicationEvent 都重建 InMemoryRunner 导致内存会话丢失
+    public void onApplicationEvent(ApplicationReadyEvent event) {
+        // 保证装配链只执行一次
         if (!initialized.compareAndSet(false, true)) {
             return;
         }

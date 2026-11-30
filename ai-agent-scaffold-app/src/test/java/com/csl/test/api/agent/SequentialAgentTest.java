@@ -13,7 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 
 @Slf4j
 public class SequentialAgentTest {
@@ -22,14 +25,16 @@ public class SequentialAgentTest {
     private static final String USER_ID = "test_user_456";
 
     public static void main(String[] args) {
-        OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl("https://api.deepseek.com")
+        OpenAIClient openAiClient = new OpenAIClientImpl(ClientOptions.builder()
+                .baseUrl("https://api.deepseek.com/v1")
                 .apiKey("sk-4af9e879226d45449b2a726d3b35fd85")
-                .build();
+                .httpClient(SpringAiOpenAiHttpClient.builder().build())
+                .build());
 
         ChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(openAiApi)
-                .defaultOptions(OpenAiChatOptions.builder()
+                .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
+                .options(OpenAiChatOptions.builder()
                         .model("deepseek-flash")
                         .build())
                 .build();

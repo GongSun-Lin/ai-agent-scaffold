@@ -22,7 +22,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
         <dependency>
             <groupId>jakarta.servlet</groupId>
@@ -39,19 +39,24 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- JSON：统一响应注解 / 枚举反序列化 / BigDecimal 序列化 -->
+        <!-- JSON：统一响应注解 / 枚举反序列化 / BigDecimal 序列化（Jackson 2 注解与 BaseEnumDeserializer） -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <!-- JSON：Jackson 3 序列化器（Boot 4 默认 JSON 实现，JsonConfig 使用） -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
         </dependency>
-        <!-- 统一响应 / 分页请求的 @Schema 注解 -->
+        <!-- 统一响应 / 分页请求的 @Schema 注解（springdoc 3.x / swagger-core 3.0 起取消 jakarta 后缀） -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
-            <artifactId>swagger-annotations-jakarta</artifactId>
+            <artifactId>swagger-annotations</artifactId>
         </dependency>
 
         <dependency>

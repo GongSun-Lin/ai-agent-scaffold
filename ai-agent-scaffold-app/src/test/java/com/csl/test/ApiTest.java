@@ -7,13 +7,16 @@ import com.google.adk.runner.InMemoryRunner;
 import com.google.adk.sessions.Session;
 import com.google.genai.types.Content;
 import com.google.genai.types.Part;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
 import io.reactivex.rxjava3.core.Flowable;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -33,16 +36,16 @@ public class ApiTest {
         Resource resource = new ClassPathResource("dog.png", classLoader);
         assert resourceAsStream != null;
 
-        OpenAiApi openAiApi = OpenAiApi.builder()
+        OpenAIClient openAiClient = new OpenAIClientImpl(ClientOptions.builder()
                 .baseUrl("https://api.deepseek.com")
                 .apiKey("sk-4af9e879226d45449b2a726d3b35fd85")
-                .completionsPath("/chat/completions")
-                .embeddingsPath("/embeddings")
-                .build();
+                .httpClient(SpringAiOpenAiHttpClient.builder().build())
+                .build());
 
         ChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(openAiApi)
-                .defaultOptions(OpenAiChatOptions.builder()
+                .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
+                .options(OpenAiChatOptions.builder()
                         .model("deepseek-flash")
                         .build())
                 .build();

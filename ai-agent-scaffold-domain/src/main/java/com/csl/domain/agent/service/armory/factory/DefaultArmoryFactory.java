@@ -9,11 +9,11 @@ import com.csl.types.utils.SpringContextUtils;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
+import com.openai.client.OpenAIClient;
 import lombok.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
@@ -62,9 +62,9 @@ public class DefaultArmoryFactory {
     @AllArgsConstructor
     public static class DynamicContext implements Context {
         /**
-         * OpenAiApi
+         * OpenAI 官方 SDK 客户端（Spring AI 2.x 起替代 OpenAiApi）
          */
-        private OpenAiApi openAiApi;
+        private OpenAIClient openAiClient;
         /**
          * OpenAiChatModel
          */

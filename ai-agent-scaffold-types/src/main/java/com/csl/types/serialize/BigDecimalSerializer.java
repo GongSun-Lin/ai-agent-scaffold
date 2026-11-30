@@ -1,24 +1,28 @@
 package com.csl.types.serialize;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
  * BigDecimal 序列化器
  */
-public class BigDecimalSerializer extends JsonSerializer {
+public class BigDecimalSerializer extends StdSerializer<BigDecimal> {
+
     public static final BigDecimalSerializer instance = new BigDecimalSerializer();
 
+    public BigDecimalSerializer() {
+        super(BigDecimal.class);
+    }
+
     @Override
-    public void serialize(Object o, JsonGenerator jsonGenerator, SerializerProvider serializerProvider) throws IOException {
-        if (o instanceof BigDecimal bigDecimal) {
+    public void serialize(BigDecimal value, JsonGenerator jsonGenerator, SerializationContext serializationContext) {
+        if (value != null) {
             // 保留两位小数，四舍五入
-            jsonGenerator.writeString(bigDecimal.setScale(2, RoundingMode.HALF_UP).toString());
+            jsonGenerator.writeString(value.setScale(2, RoundingMode.HALF_UP).toString());
         }
     }
 }

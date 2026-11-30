@@ -11,13 +11,13 @@ import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpC
 import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
 import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
+import com.openai.client.OpenAIClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
@@ -54,8 +54,8 @@ public class ChatModelNode extends AbstractArmorySupport {
     @Override
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         log.info("Ai Agent 装配操作 - ChatModelNode");
-        // 获取上个节点流转的 OpenAiApi 配置
-        OpenAiApi openAiApi = dynamicContext.getOpenAiApi();
+        // 获取上个节点流转的 OpenAI SDK 客户端
+        OpenAIClient openAiClient = dynamicContext.getOpenAiClient();
         // 获取配置信息
         AiAgentConfigTableVO aiAgentConfigTableVO = requestParameter.getAiAgentConfigTableVO();
         // 获取会话模型配置
@@ -101,19 +101,19 @@ public class ChatModelNode extends AbstractArmorySupport {
 
         OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
                 .model(chatModelConfig.getModelName());
-        if (toolExecutionMode == ToolExecutionMode.ADK) {
-            // ADK 模式：工具改由 LlmAgent 执行，ChatModel 上不配置工具，
-            // 并关闭 Spring AI 的内部工具执行，让 function call 返回给 ADK。
-            optionsBuilder.internalToolExecutionEnabled(false);
-        } else {
-            // 原有能力：工具配置在 ChatModel 上，由 Spring AI 内部执行。
+        if (toolExecutionMode != ToolExecutionMode.ADK) {
+            // Spring AI 模式：工具配置在 ChatModel 上，由 ToolExecutingChatModel 驱动工具循环。
             optionsBuilder.toolCallbacks(toolCallbackList);
         }
+        // 说明：Spring AI 2.1 已移除 internalToolExecutionEnabled，ChatModel 不再内部执行工具。
+        // ADK 模式本来就希望 function call 原样返回给 ADK，因此无需额外配置；
+        // Spring AI 模式由 AgentNode 包装为 ToolExecutingChatModel 来恢复工具循环。
 
         // 创建会话模型
         ChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(openAiApi)
-                .defaultOptions(optionsBuilder.build())
+                .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
+                .options(optionsBuilder.build())
                 .build();
         // 存储到上下文,供后续节点使用
         dynamicContext.setChatModel(chatModel);

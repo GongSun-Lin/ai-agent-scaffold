@@ -28,14 +28,9 @@
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <!-- 健康检查 / circuitbreaker 端点（MVC 原有能力） -->
+        <!-- 健康检查端点 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -56,17 +51,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- MyBatis-Plus：排除 HikariCP，改用 Druid -->
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.zaxxer</groupId>
-                    <artifactId>HikariCP</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
+        <!-- MyBatis-Plus starter 由 infrastructure 传递引入（同样排除 HikariCP），此处不再重复声明 -->
         <!-- 3.5.9 起分页插件拆分到独立模块（PaginationInnerInterceptor） -->
         <dependency>
             <groupId>com.baomidou</groupId>
@@ -80,7 +65,7 @@
         <!-- Druid 连接池 -->
         <dependency>
             <groupId>com.alibaba</groupId>
-            <artifactId>druid-spring-boot-3-starter</artifactId>
+            <artifactId>druid-spring-boot-4-starter</artifactId>
         </dependency>
         <!-- MySQL 驱动 -->
         <dependency>
@@ -89,49 +74,40 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- 熔断 / 降级演示 -->
-        <dependency>
-            <groupId>io.github.resilience4j</groupId>
-            <artifactId>resilience4j-spring-boot3</artifactId>
-        </dependency>
         <!-- Sa-Token 拦截器 / 注解鉴权 -->
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-spring-boot4-starter</artifactId>
         </dependency>
 
-        <!-- Knife4j / Swagger 文档 -->
+        <!-- OpenAPI / Swagger 文档：Knife4j Next（Boot 4 + springdoc 3.x） -->
         <dependency>
-            <groupId>com.github.xiaoymin</groupId>
-            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+            <groupId>com.baizhukui</groupId>
+            <artifactId>knife4j-openapi3-boot4-spring-boot-starter</artifactId>
+            <exclusions>
+                <!-- Knife4j 5.9.1 仍传递 swagger 2.2.x 的 jakarta 坐标，与 springdoc 3.x 依赖的 swagger-core 3.0 同包冲突，
+                     排除后统一使用 swagger-core / swagger-models / swagger-annotations 3.0.0 -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations-jakarta</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-models-jakarta</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-core-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
-
-        <!-- AI 相关依赖 -->
         <dependency>
-            <groupId>com.google.adk</groupId>
-            <artifactId>google-adk</artifactId>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.google.adk</groupId>
-            <artifactId>google-adk-dev</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>com.google.adk</groupId>
-            <artifactId>google-adk-spring-ai</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-openai</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-mcp-client-webflux</artifactId>
-        </dependency>
-
+        <!-- AI 相关依赖由 domain 模块传递引入（google-adk / google-adk-spring-ai / spring-ai-openai），
+             本模块主代码未直接使用，不再重复声明；MCP 客户端由 domain 手工构建，无需 mcp-client starter -->
     </dependencies>
 
     <build>

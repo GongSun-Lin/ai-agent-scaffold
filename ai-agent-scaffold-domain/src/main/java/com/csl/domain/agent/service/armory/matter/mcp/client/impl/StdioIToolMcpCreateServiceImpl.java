@@ -2,12 +2,11 @@ package com.csl.domain.agent.service.armory.matter.mcp.client.impl;
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.client.transport.StdioClientTransport;
-import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
@@ -38,7 +37,7 @@ public class StdioIToolMcpCreateServiceImpl implements IToolMcpCreateService {
                 .build();
 
         // 创建 STDIO 客户端传输层
-        StdioClientTransport stdioClientTransport = new StdioClientTransport(stdioParams, new JacksonMcpJsonMapper(new ObjectMapper()));
+        StdioClientTransport stdioClientTransport = new StdioClientTransport(stdioParams, McpJsonDefaults.getMapper());
         // 构建 STDIO MCP 客户端
         McpSyncClient mcpSyncClient = McpClient.sync(stdioClientTransport)
                 .requestTimeout(Duration.ofSeconds(stdioConfig.getRequestTimeout()))

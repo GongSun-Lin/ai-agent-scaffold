@@ -21,10 +21,10 @@
             <artifactId>ai-agent-scaffold-types</artifactId>
         </dependency>
 
-        <!-- DTO 直接使用 @Schema -->
+        <!-- DTO 直接使用 @Schema（springdoc 3.x / swagger-core 3.0 起取消 jakarta 后缀） -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
-            <artifactId>swagger-annotations-jakarta</artifactId>
+            <artifactId>swagger-annotations</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
