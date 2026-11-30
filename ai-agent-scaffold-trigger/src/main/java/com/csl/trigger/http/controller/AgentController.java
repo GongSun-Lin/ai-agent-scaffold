@@ -15,6 +15,8 @@ import com.csl.domain.agent.service.IChatService;
 import com.csl.trigger.http.converter.AgentApiConverter;
 import com.google.adk.events.Event;
 import io.reactivex.rxjava3.core.Flowable;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -31,6 +33,7 @@ import java.util.List;
 @RequestMapping("/agent/v1")
 @Slf4j
 @RequiredArgsConstructor
+@Tag(name = "AgentController", description = "智能体管理相关接口")
 public class AgentController implements IAgentAPI {
     private final IAgentService agentService;
     private final IChatService chatService;
@@ -43,6 +46,7 @@ public class AgentController implements IAgentAPI {
      */
     @GetMapping(value = "query_ai_agent_config_list")
     @Override
+    @Operation(summary = "查询智能体配置列表", description = "查询智能体配置列表接口")
     public BaseResponse<List<AiAgentConfigResponse>> queryAiAgentConfigList() {
         List<AiAgentConfigTableVO.Agent> agents = agentService.queryAiAgentConfigList();
         return ResultUtils.success(agentApiConverter.toAiAgentConfigResponseList(agents));
@@ -56,6 +60,7 @@ public class AgentController implements IAgentAPI {
      */
     @Override
     @PostMapping(value = "create_session")
+    @Operation(summary = "创建会话", description = "创建会话接口")
     public BaseResponse<CreateSessionResponse> createSession(@RequestBody CreateSessionRequest createSessionRequest) {
         log.info("创建会话 agentId:{} userId:{}", createSessionRequest.getAgentId(), createSessionRequest.getUserId());
         String session = chatService.createSession(createSessionRequest.getAgentId(), createSessionRequest.getUserId());
@@ -70,6 +75,7 @@ public class AgentController implements IAgentAPI {
      */
     @Override
     @PostMapping(value = "chat")
+    @Operation(summary = "对话请求", description = "对话请求接口")
     public BaseResponse<ChatResponse> chat(@RequestBody ChatRequest chatRequest) {
         log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
         ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
@@ -85,6 +91,7 @@ public class AgentController implements IAgentAPI {
      */
     @Override
     @PostMapping(value = "chat_stream")
+    @Operation(summary = "流式对话请求", description = "流式对话请求接口")
     public ResponseBodyEmitter chatStream(@RequestBody ChatRequest chatRequest) {
         log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
         ResponseBodyEmitter emitter = new ResponseBodyEmitter(3 * 60 * 1000L);
