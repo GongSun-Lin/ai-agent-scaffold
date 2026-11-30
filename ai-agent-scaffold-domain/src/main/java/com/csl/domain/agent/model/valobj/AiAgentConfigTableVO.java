@@ -2,6 +2,7 @@ package com.csl.domain.agent.model.valobj;
 
 import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
 import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
+import com.csl.domain.agent.model.valobj.enums.ToolSkillsType;
 import com.csl.domain.agent.service.armory.matter.plugin.MyTestPlugin;
 import com.google.adk.tools.BaseTool;
 import com.google.adk.tools.ToolContext;
@@ -114,6 +115,11 @@ public class AiAgentConfigTableVO {
              * 工具MCP配置列表
              */
             private List<ToolMcp> toolMcpList;
+
+            /**
+             * 工具 skills 配置列表
+             */
+            private List<ToolSkills> toolSkillsList;
 
             /**
              * 工具执行方式
@@ -242,6 +248,22 @@ public class AiAgentConfigTableVO {
                      */
                     private String name;
                 }
+
+            }
+
+            /**
+             * 工具 skills 配置
+             */
+            @Data
+            public static class ToolSkills {
+                /**
+                 * 类型: directory、resource
+                 */
+                private ToolSkillsType type = ToolSkillsType.DIRECTORY;
+                /**
+                 * 路径
+                 */
+                private String path;
 
             }
         }

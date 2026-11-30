@@ -1,7 +1,7 @@
 package com.csl.domain.agent.service.armory.matter.mcp.client.impl;
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -18,7 +18,7 @@ import java.time.Duration;
 
 @Service
 @Slf4j
-public class StdioToolMcpCreateServiceImpl implements ToolMcpCreateService {
+public class StdioIToolMcpCreateServiceImpl implements IToolMcpCreateService {
     /**
      * 构建工具回调
      *

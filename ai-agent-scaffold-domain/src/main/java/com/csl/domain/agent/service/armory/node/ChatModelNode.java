@@ -6,9 +6,10 @@ import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
 import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpClientFactory;
 import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
+import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +37,7 @@ import java.util.Set;
 public class ChatModelNode extends AbstractArmorySupport {
     private final AgentNode agentNode;
     private final DefaultMcpClientFactory defaultMcpClientFactory;
+    private final IToolSkillsCreateService toolSkillsCreateService;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -64,7 +66,7 @@ public class ChatModelNode extends AbstractArmorySupport {
         List<AiAgentConfigTableVO.Module.ChatModel.ToolMcp> toolMcpList = chatModelConfig.getToolMcpList();
         if (CollectionUtils.isNotEmpty(toolMcpList)) {
             for (AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp : toolMcpList) {
-                ToolMcpCreateService toolMcpCreateService = defaultMcpClientFactory.getToolMcpCreateService(toolMcp);
+                IToolMcpCreateService toolMcpCreateService = defaultMcpClientFactory.getToolMcpCreateService(toolMcp);
                 ToolCallback[] toolCallbacks = toolMcpCreateService.buildToolCallback(toolMcp);
 
                 // 部分 MCP 服务声明了当前应用无权限使用的可选参数，大模型自动填充会导致服务端报错，
@@ -77,6 +79,15 @@ public class ChatModelNode extends AbstractArmorySupport {
                             ? toolCallback
                             : new IgnoredParameterToolCallback(toolCallback, ignoredParameters));
                 }
+            }
+        }
+
+        // 构建 skills 服务
+        List<AiAgentConfigTableVO.Module.ChatModel.ToolSkills> toolSkillsList = chatModelConfig.getToolSkillsList();
+        if (CollectionUtils.isNotEmpty(toolSkillsList)) {
+            for (AiAgentConfigTableVO.Module.ChatModel.ToolSkills toolSkills : toolSkillsList) {
+                ToolCallback[] toolCallbacks = toolSkillsCreateService.buildToolCallbacks(toolSkills);
+                toolCallbackList.addAll(List.of(toolCallbacks));
             }
         }
 

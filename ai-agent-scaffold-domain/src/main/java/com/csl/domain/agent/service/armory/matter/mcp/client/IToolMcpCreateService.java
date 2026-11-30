@@ -8,7 +8,7 @@ import org.springframework.ai.tool.ToolCallback;
  * @Date 2026/11/28 16:49
  * @Description: MCP 服务创建接口
  */
-public interface ToolMcpCreateService {
+public interface IToolMcpCreateService {
     /**
      * 构建工具回调
      *

@@ -2,10 +2,10 @@ package com.csl.domain.agent.service.armory.matter.mcp.client.factory;
 
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
-import com.csl.domain.agent.service.armory.matter.mcp.client.impl.LocalToolMcpCreateServiceImpl;
-import com.csl.domain.agent.service.armory.matter.mcp.client.impl.SSEToolMcpCreateServiceImpl;
-import com.csl.domain.agent.service.armory.matter.mcp.client.impl.StdioToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.LocalIToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.SSEIToolMcpCreateServiceImpl;
+import com.csl.domain.agent.service.armory.matter.mcp.client.impl.StdioIToolMcpCreateServiceImpl;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import lombok.RequiredArgsConstructor;
@@ -21,18 +21,18 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @RequiredArgsConstructor
 public class DefaultMcpClientFactory {
-    private final SSEToolMcpCreateServiceImpl sseToolMcpCreateService;
-    private final LocalToolMcpCreateServiceImpl localToolMcpCreateService;
-    private final StdioToolMcpCreateServiceImpl stdioToolMcpCreateService;
+    private final SSEIToolMcpCreateServiceImpl sseToolMcpCreateService;
+    private final LocalIToolMcpCreateServiceImpl localToolMcpCreateService;
+    private final StdioIToolMcpCreateServiceImpl stdioToolMcpCreateService;
 
     /**
      * @param toolMcp
-     * @return com.csl.domain.agent.service.armory.matter.client.mcp.ToolMcpCreateService
+     * @return com.csl.domain.agent.service.armory.matter.client.mcp.IToolMcpCreateService
      * @Description: 根据toolMcp类型返回对应的MCP服务
      * @Author: 陈世流
      * @Date: 2026/11/28 16:59
      */
-    public ToolMcpCreateService getToolMcpCreateService(AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp) {
+    public IToolMcpCreateService getToolMcpCreateService(AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp) {
         if (null != toolMcp.getSse()) {
             return sseToolMcpCreateService;
         }

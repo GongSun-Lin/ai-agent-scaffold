@@ -15,6 +15,9 @@ ai:
             chat-model:
               model-name: deepseek-flash
               tool-execution-mode: adk
+              tool-skills-list:
+                - type: resource
+                  path: /agent/skills
               tool-mcp-list:
                 # 百度 AppBuilder 的 chatCompletions 工具声明了 model 可选参数，
                 # 但当前 appId 无该模型权限，大模型自动填充会导致 invalid_appId，这里调用前忽略。

@@ -1,7 +1,7 @@
 package com.csl.domain.agent.service.armory.matter.mcp.client.impl;
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
 import com.csl.types.exception.AgentException;
 import com.csl.types.utils.SpringContextUtils;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-public class LocalToolMcpCreateServiceImpl implements ToolMcpCreateService {
+public class LocalIToolMcpCreateServiceImpl implements IToolMcpCreateService {
     /**
      * 构建工具回调
      *

@@ -53,6 +53,7 @@
         <google-adk-spring-ai-version>1.6.0</google-adk-spring-ai-version>
         <!-- Spring AI 支持 Spring Boot 3.x 的最新版本，Spring AI 2.x开始只支持 Spring Boot 4.x -->
         <spring-ai-version>1.1.8</spring-ai-version>
+        <spring-ai-agent-utils-version>0.4.2</spring-ai-agent-utils-version>
     </properties>
 
     <parent>
@@ -116,6 +117,12 @@
                 <version>${spring-ai-version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.springaicommunity</groupId>
+                <artifactId>spring-ai-agent-utils</artifactId>
+                <version>${spring-ai-agent-utils-version}</version>
             </dependency>
 
             <!-- ==================== 权限认证 ==================== -->

@@ -34,7 +34,10 @@
             <groupId>com.google.adk</groupId>
             <artifactId>google-adk-spring-ai</artifactId>
         </dependency>
-
+        <dependency>
+            <groupId>org.springaicommunity</groupId>
+            <artifactId>spring-ai-agent-utils</artifactId>
+        </dependency>
         <!-- 决策树依赖 -->
         <dependency>
             <groupId>com.csl.wrench3</groupId>

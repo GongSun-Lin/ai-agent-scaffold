@@ -63,7 +63,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("请你计算一下123+456的值，并且搜索一下关于程序员鱼皮的信息"));
+        Content userMsg = Content.fromParts(Part.fromText("请你创建一份PDF文件，里面就写这是测试内容几个字即可"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 

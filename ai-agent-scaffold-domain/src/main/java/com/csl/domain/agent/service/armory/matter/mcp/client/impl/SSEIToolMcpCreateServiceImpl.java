@@ -2,7 +2,7 @@ package com.csl.domain.agent.service.armory.matter.mcp.client.impl;
 
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
-import com.csl.domain.agent.service.armory.matter.mcp.client.ToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
 import com.csl.types.exception.AgentException;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -27,7 +27,7 @@ import java.time.Duration;
  */
 @Service
 @Slf4j
-public class SSEToolMcpCreateServiceImpl implements ToolMcpCreateService {
+public class SSEIToolMcpCreateServiceImpl implements IToolMcpCreateService {
     private static final String DEFAULT_ENDPOINT = "/mcp";
     private static final String DEFAULT_AUTHORIZATION_HEADER = "Authorization";
     private static final String DEFAULT_API_KEY_QUERY_PARAM = "api_key";
