@@ -65,11 +65,16 @@ public class ChatServiceImpl implements IChatService {
 
         String appName = aiAgentRegisterVO.getAppName();
         InMemoryRunner runner = aiAgentRegisterVO.getRunner();
+        String sessionKey  = buildSessionKey(agentId, userId);
         // 创建会话并返回会话ID
-        return userSessions.computeIfAbsent(userId, uid -> runner.sessionService()
-                .createSession(appName, uid)
+        return userSessions.computeIfAbsent(sessionKey, key -> runner.sessionService()
+                .createSession(appName, userId)
                 .blockingGet()
                 .id());
+    }
+
+    private String buildSessionKey(String agentId, String userId) {
+        return agentId + ":" + userId;
     }
 
     /**

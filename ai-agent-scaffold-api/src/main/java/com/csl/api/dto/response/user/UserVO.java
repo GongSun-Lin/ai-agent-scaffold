@@ -34,6 +34,12 @@ public class UserVO implements Serializable {
     private Long id;
 
     /**
+     * 用户账号
+     */
+    @Schema(description = "用户账号")
+    private String account;
+
+    /**
      * 用户昵称
      */
     @Schema(description = "用户昵称")

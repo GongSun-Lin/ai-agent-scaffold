@@ -73,7 +73,10 @@ public interface UserApiConverter {
         }
         List<UserVO> records = page.getRecords() == null
                 ? List.of()
-                : page.getRecords().stream().map(this::toUserVO).toList();
+                : page.getRecords()
+                  .stream()
+                  .map(this::toUserVO)
+                  .toList();
         return PageResult.<UserVO>builder()
                 .records(records)
                 .total(page.getTotal())
