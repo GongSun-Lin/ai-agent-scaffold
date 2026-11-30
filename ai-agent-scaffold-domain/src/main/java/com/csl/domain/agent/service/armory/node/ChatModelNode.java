@@ -23,7 +23,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -91,6 +93,18 @@ public class ChatModelNode extends AbstractArmorySupport {
             }
         }
 
+        // OpenAI 兼容接口要求 function name 唯一；MCP / skills / 本地工具可能返回同名定义，
+        // 这里按名称去重（保留第一个），否则请求会报 400: Tool names must be unique。
+        Map<String, ToolCallback> uniqueToolCallbacks = new LinkedHashMap<>();
+        for (ToolCallback toolCallback : toolCallbackList) {
+            String toolName = toolCallback.getToolDefinition().name();
+            if (uniqueToolCallbacks.putIfAbsent(toolName, toolCallback) != null) {
+                log.warn("检测到重复工具名 [{}]，已忽略重复定义", toolName);
+            }
+        }
+        toolCallbackList = new ArrayList<>(uniqueToolCallbacks.values());
+        log.info("Ai Agent 装配工具列表: {}", uniqueToolCallbacks.keySet());
+
         // 工具执行方式：默认保持原有能力（由 Spring AI 内部执行）
         ToolExecutionMode toolExecutionMode = chatModelConfig.getToolExecutionMode() == null
                 ? ToolExecutionMode.SPRING_AI : chatModelConfig.getToolExecutionMode();
@@ -101,13 +115,12 @@ public class ChatModelNode extends AbstractArmorySupport {
 
         OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
                 .model(chatModelConfig.getModelName());
-        if (toolExecutionMode != ToolExecutionMode.ADK) {
-            // Spring AI 模式：工具配置在 ChatModel 上，由 ToolExecutingChatModel 驱动工具循环。
-            optionsBuilder.toolCallbacks(toolCallbackList);
-        }
-        // 说明：Spring AI 2.1 已移除 internalToolExecutionEnabled，ChatModel 不再内部执行工具。
-        // ADK 模式本来就希望 function call 原样返回给 ADK，因此无需额外配置；
-        // Spring AI 模式由 AgentNode 包装为 ToolExecutingChatModel 来恢复工具循环。
+        // 工具不要写进 ChatModel 的默认 options：
+        // - SPRING_AI 模式由 ToolExecutingChatModel 通过 ChatClient.defaultToolCallbacks 注入一次；
+        // - ADK 模式由 SpringAiLlm 从 LlmRequest.tools() 注入。
+        // 否则 ChatClient 组装请求时会同时合并 ChatModel 默认 options 与 Prompt options，工具重复声明，
+        // OpenAI 兼容接口会返回 400: Tool names must be unique。
+        // 另外 Spring AI 2.1 已移除 internalToolExecutionEnabled，ChatModel 不再内部执行工具。
 
         // 创建会话模型
         ChatModel chatModel = OpenAiChatModel.builder()

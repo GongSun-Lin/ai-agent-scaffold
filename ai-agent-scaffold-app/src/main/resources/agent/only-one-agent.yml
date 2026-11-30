@@ -14,7 +14,7 @@ ai:
               api-key: ${DEEPSEEK_API_KEY}
             chat-model:
               model-name: deepseek-flash
-              tool-execution-mode: adk
+              tool-execution-mode: spring_ai
               tool-skills-list:
                 - type: resource
                   path: /agent/skills

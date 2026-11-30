@@ -79,7 +79,8 @@ public class AgentNode extends AbstractArmorySupport {
             } else {
                 // 原有能力：工具配置在 ChatModel 上，由 Spring AI 执行。
                 // Spring AI 2.1 起 ChatModel 不再内部执行工具，需用 ToolExecutingChatModel 恢复工具循环。
-                agentBuilder.model(new SpringAI(new ToolExecutingChatModel(chatModel)));
+                agentBuilder.model(new SpringAI(
+                        new ToolExecutingChatModel(chatModel, dynamicContext.getToolCallbackList())));
             }
 
             dynamicContext.getAgentGroups().put(agentConfig.getName(), agentBuilder.build());
