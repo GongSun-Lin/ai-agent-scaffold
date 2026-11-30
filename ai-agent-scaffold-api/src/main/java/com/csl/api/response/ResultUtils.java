@@ -1,7 +1,6 @@
-package com.csl.types.utils;
+package com.csl.api.response;
 
 
-import com.csl.types.common.BaseResponse;
 import com.csl.types.enums.common.ResponseCode;
 import lombok.experimental.UtilityClass;
 

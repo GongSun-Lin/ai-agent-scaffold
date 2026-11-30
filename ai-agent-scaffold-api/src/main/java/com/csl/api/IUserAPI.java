@@ -9,7 +9,7 @@ import com.csl.api.dto.request.user.UserUpdateRequest;
 import com.csl.api.dto.response.user.LoginUserVO;
 import com.csl.api.dto.response.user.UserStatsVO;
 import com.csl.api.dto.response.user.UserVO;
-import com.csl.types.common.BaseResponse;
+import com.csl.api.response.BaseResponse;
 import com.csl.types.common.DeleteRequest;
 import com.csl.types.common.PageResult;
 

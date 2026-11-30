@@ -1,4 +1,4 @@
-package com.csl.types.common;
+package com.csl.api.response;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.csl.types.enums.common.ResponseCode;

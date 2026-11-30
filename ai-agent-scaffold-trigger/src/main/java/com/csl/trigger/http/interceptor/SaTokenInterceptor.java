@@ -40,7 +40,7 @@ public class SaTokenInterceptor {
             "/user/list/page/vo",
             "/user/stats",
             "/user/is_disable",
-            "/user/admin/**"
+            "/user/admin/**",
     };
 
     private final UserRepository userRepository;

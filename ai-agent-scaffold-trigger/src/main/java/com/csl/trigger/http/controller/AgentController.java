@@ -1,0 +1,111 @@
+package com.csl.trigger.http.controller;
+
+import com.csl.api.IAgentAPI;
+import com.csl.api.dto.request.agent.AiAgentConfigResponse;
+import com.csl.api.dto.request.agent.ChatRequest;
+import com.csl.api.dto.request.agent.CreateSessionRequest;
+import com.csl.api.dto.response.agent.ChatResponse;
+import com.csl.api.dto.response.agent.CreateSessionResponse;
+import com.csl.api.response.BaseResponse;
+import com.csl.api.response.ResultUtils;
+import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
+import com.csl.domain.agent.service.IAgentService;
+import com.csl.domain.agent.service.IChatService;
+import com.csl.trigger.http.converter.AgentApiConverter;
+import com.google.adk.events.Event;
+import io.reactivex.rxjava3.core.Flowable;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+
+import java.util.List;
+
+/**
+ * @Author 陈世流
+ * @Date 2026/11/30 15:31
+ * @Description: 智能体控制层
+ */
+@RestController
+@RequestMapping("/agent/v1")
+@Slf4j
+@RequiredArgsConstructor
+public class AgentController implements IAgentAPI {
+    private final IAgentService agentService;
+    private final IChatService chatService;
+    private final AgentApiConverter agentApiConverter;
+
+    /**
+     * 查询智能体配置列表
+     *
+     * @return
+     */
+    @GetMapping(value = "query_ai_agent_config_list")
+    @Override
+    public BaseResponse<List<AiAgentConfigResponse>> queryAiAgentConfigList() {
+        List<AiAgentConfigTableVO.Agent> agents = agentService.queryAiAgentConfigList();
+        return ResultUtils.success(agentApiConverter.toAiAgentConfigResponseList(agents));
+    }
+
+    /**
+     * 创建会话
+     *
+     * @param createSessionRequest
+     * @return
+     */
+    @Override
+    @PostMapping(value = "create_session")
+    public BaseResponse<CreateSessionResponse> createSession(@RequestBody CreateSessionRequest createSessionRequest) {
+        log.info("创建会话 agentId:{} userId:{}", createSessionRequest.getAgentId(), createSessionRequest.getUserId());
+        String session = chatService.createSession(createSessionRequest.getAgentId(), createSessionRequest.getUserId());
+        return ResultUtils.success(agentApiConverter.toCreateSessionResponse(session));
+    }
+
+    /**
+     * 对话请求
+     *
+     * @param chatRequest
+     * @return
+     */
+    @Override
+    @PostMapping(value = "chat")
+    public BaseResponse<ChatResponse> chat(@RequestBody ChatRequest chatRequest) {
+        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
+        ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
+        List<String> contents = chatService.handleMessage(chatCommand);
+        return ResultUtils.success(agentApiConverter.toChatResponse(contents));
+    }
+
+    /**
+     * 流式对话请求
+     *
+     * @param chatRequest
+     * @return
+     */
+    @Override
+    @PostMapping(value = "chat_stream")
+    public ResponseBodyEmitter chatStream(@RequestBody ChatRequest chatRequest) {
+        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
+        ResponseBodyEmitter emitter = new ResponseBodyEmitter(3 * 60 * 1000L);
+        try {
+            ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
+            chatService.handleMessageStream(chatCommand)
+                    .subscribe(event -> {
+                                try {
+                                    emitter.send(event.stringifyContent());
+                                } catch (Exception e) {
+                                    log.error("流式对话发送失败", e);
+                                    emitter.completeWithError(e);
+                                }
+                            },
+                            emitter::completeWithError,
+                            emitter::complete
+                    );
+        } catch (Exception e) {
+            log.error("流式对话失败", e);
+            emitter.completeWithError(e);
+        }
+        return emitter;
+    }
+}

@@ -8,10 +8,10 @@ import cn.dev33.satoken.exception.SaTokenContextException;
 import com.csl.types.exception.AgentException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.csl.types.common.BaseEnum;
-import com.csl.types.common.BaseResponse;
+import com.csl.api.response.BaseResponse;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.BusinessException;
-import com.csl.types.utils.ResultUtils;
+import com.csl.api.response.ResultUtils;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -99,7 +99,7 @@ public class GlobalExceptionHandler {
      * 无角色 / 无权限
      */
     @ExceptionHandler({NotRoleException.class, NotPermissionException.class})
-    public BaseResponse<?> notRoleExceptionHandler(RuntimeException e) {
+    public BaseResponse<?> notRoleExceptionHandler(NotRoleException e) {
         log.error("NotRoleException or NotPermissionException", e);
         return ResultUtils.error(ResponseCode.NO_AUTH_ERROR, "无权限！");
     }
@@ -108,7 +108,7 @@ public class GlobalExceptionHandler {
      * 未登录
      */
     @ExceptionHandler(NotLoginException.class)
-    public BaseResponse<?> notLoginExceptionHandler(RuntimeException e) {
+    public BaseResponse<?> notLoginExceptionHandler(NotLoginException e) {
         log.error("NotLoginException", e);
         return ResultUtils.error(ResponseCode.NOT_LOGIN_ERROR, "未登录！");
     }
@@ -117,7 +117,7 @@ public class GlobalExceptionHandler {
      * 账号被封禁
      */
     @ExceptionHandler(DisableServiceException.class)
-    public BaseResponse<?> disableServiceExceptionHandler(RuntimeException e) {
+    public BaseResponse<?> disableServiceExceptionHandler(DisableServiceException e) {
         log.error("DisableServiceException", e);
         return ResultUtils.error(ResponseCode.DISABLE_ACCOUNT_ERROR, "账号已经封禁！");
     }

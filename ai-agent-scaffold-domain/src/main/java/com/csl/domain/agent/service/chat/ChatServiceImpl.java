@@ -6,6 +6,7 @@ import com.csl.domain.agent.service.IChatService;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
+import com.google.adk.agents.RunConfig;
 import com.google.adk.events.Event;
 import com.google.adk.runner.InMemoryRunner;
 import com.google.genai.types.Content;
@@ -81,7 +82,7 @@ public class ChatServiceImpl implements IChatService {
     public List<String> handleMessage(ChatCommandEntity chatCommandEntity) {
         List<String> outputs = new ArrayList<>();
         // 阻塞收集流式结果
-        runChat(chatCommandEntity).blockingForEach(event -> outputs.add(event.stringifyContent()));
+        runChat(chatCommandEntity, RunConfig.builder().streamingMode(RunConfig.StreamingMode.NONE).build()).blockingForEach(event -> outputs.add(event.stringifyContent()));
         // 返回结果
         return outputs;
     }
@@ -94,7 +95,7 @@ public class ChatServiceImpl implements IChatService {
      */
     @Override
     public Flowable<Event> handleMessageStream(ChatCommandEntity chatCommandEntity) {
-        return runChat(chatCommandEntity);
+        return runChat(chatCommandEntity, RunConfig.builder().streamingMode(RunConfig.StreamingMode.SSE).build());
     }
 
     // 私有辅助方法
@@ -120,7 +121,7 @@ public class ChatServiceImpl implements IChatService {
      * @param chatCommandEntity
      * @return
      */
-    private Flowable<Event> runChat(ChatCommandEntity chatCommandEntity) {
+    private Flowable<Event> runChat(ChatCommandEntity chatCommandEntity, RunConfig runConfig) {
         if (null == chatCommandEntity) {
             throw new AgentException(ResponseCode.PARAMS_ERROR, "参数不能为空!");
         }
@@ -143,7 +144,7 @@ public class ChatServiceImpl implements IChatService {
 
         // 获取运行器并执行
         InMemoryRunner runner = aiAgentRegisterVO.getRunner();
-        return runner.runAsync(userId, sessionId, content);
+        return runner.runAsync(userId, sessionId, content, runConfig);
     }
 
     /**

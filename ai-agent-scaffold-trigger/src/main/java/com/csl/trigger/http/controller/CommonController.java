@@ -3,8 +3,8 @@ package com.csl.trigger.http.controller;
 
 import com.csl.api.dto.response.common.EnumVO;
 import com.csl.trigger.http.component.EnumCatalog;
-import com.csl.types.common.BaseResponse;
-import com.csl.types.utils.ResultUtils;
+import com.csl.api.response.BaseResponse;
+import com.csl.api.response.ResultUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

@@ -35,6 +35,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
             "/user/get/captcha/**",
             "/fallback/**", // 放行降级方法
             "/common/**", // 枚举字典等公共接口
+            "/agent/v1/**", // TODO 测试期间不拦截
             // knife4j / swagger 文档资源
             "/doc.html", "/webjars/**", "/v3/api-docs/**",
             "/swagger-resources/**", "/swagger-ui/**", "/favicon.ico",
