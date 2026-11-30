@@ -49,9 +49,8 @@
         <mapstruct-version>1.6.3</mapstruct-version>
         <!-- AI 类-->
         <google-adk-version>1.9.0</google-adk-version>
-        <!-- google-adk-spring-ai 0.8 开始支持的是 Spring AI 2.0-->
-        <google-adk-spring-ai-version>1.1.0</google-adk-spring-ai-version>
-<!--        <google-adk-spring-ai-version>0.7.0</google-adk-spring-ai-version>-->
+        <!-- google-adk-spring-ai 0.8 开始支持的是 Spring AI 2.0，但是 1.1.0 开始才支持文件识别,1.7版本开始调整了一些属性获取，只有Spring AI 2.0才有，所以只用1.6版本即可-->
+        <google-adk-spring-ai-version>1.6.0</google-adk-spring-ai-version>
         <!-- Spring AI 支持 Spring Boot 3.x 的最新版本，Spring AI 2.x开始只支持 Spring Boot 4.x -->
         <spring-ai-version>1.1.8</spring-ai-version>
     </properties>

@@ -7,7 +7,9 @@ import com.google.adk.models.BaseLlmConnection;
 import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.adk.tools.BaseTool;
+import com.google.genai.types.Blob;
 import com.google.genai.types.Content;
+import com.google.genai.types.FileData;
 import com.google.genai.types.FunctionCall;
 import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.FunctionResponse;
@@ -24,15 +26,19 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
+import org.springframework.util.MimeType;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -116,11 +122,13 @@ public class SpringAiLlm extends BaseLlm {
     }
 
     /**
-     * 转换 user 消息，functionResponse 会被转换为 {@link ToolResponseMessage}。
+     * 转换 user 消息，functionResponse 会被转换为 {@link ToolResponseMessage}，
+     * inlineData/fileData（图片、文件等）会被转换为 Spring AI {@link Media}。
      */
     private List<Message> toUserMessages(List<Part> parts) {
         List<Message> messages = new ArrayList<>();
         StringBuilder text = new StringBuilder();
+        List<Media> mediaList = new ArrayList<>();
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
 
         for (Part part : parts) {
@@ -132,19 +140,57 @@ public class SpringAiLlm extends BaseLlm {
                         functionResponse.id().orElse(""),
                         functionResponse.name().orElse(""),
                         toJson(functionResponse.response().orElse(Map.of()))));
+            } else if (part.inlineData().isPresent()) {
+                // 内联数据（如 base64 图片字节），必须转换为 Media，否则多模态内容会丢失
+                part.inlineData().flatMap(this::toMedia).ifPresent(mediaList::add);
+            } else if (part.fileData().isPresent()) {
+                // 文件 URI（如 gs://、https://），同样转换为 Media
+                part.fileData().flatMap(this::toMedia).ifPresent(mediaList::add);
             }
         }
 
+        if (!text.isEmpty() || !mediaList.isEmpty()) {
+            UserMessage.Builder builder = UserMessage.builder();
+            if (!text.isEmpty()) {
+                builder.text(text.toString());
+            }
+            if (!mediaList.isEmpty()) {
+                builder.media(mediaList);
+            }
+            messages.add(builder.build());
+        }
         if (!toolResponses.isEmpty()) {
             // 工具结果必须单独作为 patch 消息返回，且要带上对应的 tool_call_id
-            if (!text.isEmpty()) {
-                messages.add(new UserMessage(text.toString()));
-            }
             messages.add(ToolResponseMessage.builder().responses(toolResponses).build());
-        } else if (!text.isEmpty()) {
-            messages.add(new UserMessage(text.toString()));
         }
         return messages;
+    }
+
+    /**
+     * ADK 内联数据 -> Spring AI Media（支持 byte[] 图片等）。
+     */
+    private Optional<Media> toMedia(Blob blob) {
+        return blob.data().map(bytes -> Media.builder()
+                .mimeType(resolveMimeType(blob.mimeType().orElse(null)))
+                .data(bytes)
+                .build());
+    }
+
+    /**
+     * ADK 文件 URI -> Spring AI Media（传字符串 URL，由 Spring AI 按远程图片/文件处理）。
+     */
+    private Optional<Media> toMedia(FileData fileData) {
+        return fileData.fileUri().map(fileUri -> Media.builder()
+                .mimeType(resolveMimeType(fileData.mimeType().orElse(null)))
+                .data(fileUri)
+                .build());
+    }
+
+    private MimeType resolveMimeType(String mimeType) {
+        if (!StringUtils.hasText(mimeType)) {
+            return MimeType.valueOf(MimeTypeUtils.APPLICATION_OCTET_STREAM_VALUE);
+        }
+        return MimeType.valueOf(mimeType);
     }
 
     /**

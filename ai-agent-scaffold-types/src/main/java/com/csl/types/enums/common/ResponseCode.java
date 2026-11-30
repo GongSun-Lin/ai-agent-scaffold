@@ -1,12 +1,12 @@
 package com.csl.types.enums.common;
 
+import cn.hutool.core.lang.ansi.Ansi8BitColor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
  * 自定义错误码
  *
- 
  */
 @Getter
 @RequiredArgsConstructor
@@ -26,8 +26,9 @@ public enum ResponseCode {
     CRAWLER_WARN(42910, "访问过于频繁！"),
     CRAWLER_BAN(42920, "访问频繁已被封禁！"),
     FALLBACK_ERROR(50002, "服务异常！"),
-    DUPLICATE_KEY_ERROR(50003, "重复键异常！");
-
+    DUPLICATE_KEY_ERROR(50003, "重复键异常！"),
+    E0001(50004, "智能体ID不存在"),
+    E0002(50005, "智能体MCP配置不在可加载范围");
     /**
      * 状态码
      */

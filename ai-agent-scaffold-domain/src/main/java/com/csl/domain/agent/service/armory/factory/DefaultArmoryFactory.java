@@ -5,6 +5,7 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.node.RootNode;
+import com.csl.types.utils.SpringContextUtils;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
@@ -37,6 +38,17 @@ public class DefaultArmoryFactory {
      */
     public StrategyHandler<ArmoryCommandEntity, DynamicContext, AiAgentRegisterVO> armoryStrategyHandler() {
         return rootNode;
+    }
+
+    /**
+     * @param agentId
+     * @return com.csl.domain.agent.model.valobj.AiAgentRegisterVO
+     * @Description: 获取智能体注册信息
+     * @Author: 陈世流
+     * @Date: 2026/11/30 11:27
+     */
+    public AiAgentRegisterVO getAiAgentRegisterVO(String agentId) {
+        return SpringContextUtils.getBean(agentId, AiAgentRegisterVO.class);
     }
 
     /**
