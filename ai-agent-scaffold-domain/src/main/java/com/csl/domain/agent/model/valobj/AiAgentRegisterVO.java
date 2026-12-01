@@ -1,10 +1,15 @@
 package com.csl.domain.agent.model.valobj;
 
 import com.google.adk.runner.InMemoryRunner;
+import com.openai.client.OpenAIClient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.tool.ToolCallback;
+
+import java.util.List;
 
 /**
  * @Description: Agent 注册参数对象
@@ -40,4 +45,24 @@ public class AiAgentRegisterVO {
      * 智能体执行对象
      */
     private InMemoryRunner runner;
+
+    /**
+     * 智能体原始配置，用于按会话重建运行时
+     */
+    private AiAgentConfigTableVO config;
+
+    /**
+     * 会话模型（按会话重建时复用）
+     */
+    private ChatModel chatModel;
+
+    /**
+     * OpenAI SDK 客户端（按会话重建时复用）
+     */
+    private OpenAIClient openAiClient;
+
+    /**
+     * Agent 级共享工具（MCP / skills），按会话重建时复用
+     */
+    private List<ToolCallback> sharedToolCallbacks;
 }

@@ -44,17 +44,20 @@ public class ApiNode extends AbstractArmorySupport {
         AiAgentConfigTableVO configTableVO = requestParameter.getAiAgentConfigTableVO();
         AiAgentConfigTableVO.Module.AiApi aiApi = configTableVO.getModule().getAiApi();
 
-        // 构建 OpenAI 官方 SDK 客户端（Spring AI 2.x 已移除 OpenAiApi）
-        String baseUrl = resolveSdkBaseUrl(aiApi);
-        ClientOptions options = ClientOptions.builder()
-                .baseUrl(baseUrl)
-                .apiKey(aiApi.getApiKey())
-                .httpClient(SpringAiOpenAiHttpClient.builder().build())
-                .build();
+        // 按会话重建运行时时复用模板客户端，避免每次新建连接
+        if (dynamicContext.getOpenAiClient() == null) {
+            // 构建 OpenAI 官方 SDK 客户端（Spring AI 2.x 已移除 OpenAiApi）
+            String baseUrl = resolveSdkBaseUrl(aiApi);
+            ClientOptions options = ClientOptions.builder()
+                    .baseUrl(baseUrl)
+                    .apiKey(aiApi.getApiKey())
+                    .httpClient(SpringAiOpenAiHttpClient.builder().build())
+                    .build();
 
-        OpenAIClient openAiClient = new OpenAIClientImpl(options);
-        // 设置到动态上下文里面 供后续节点使用
-        dynamicContext.setOpenAiClient(openAiClient);
+            OpenAIClient openAiClient = new OpenAIClientImpl(options);
+            // 设置到动态上下文里面 供后续节点使用
+            dynamicContext.setOpenAiClient(openAiClient);
+        }
         return router(requestParameter, dynamicContext);
     }
 

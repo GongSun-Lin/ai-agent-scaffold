@@ -14,6 +14,19 @@ ai:
               api-key: ${DEEPSEEK_API_KEY}
             chat-model:
               model-name: deepseek-flash
+              other-tool:
+                # 按会话隔离的工作区：./data/agent-workspaces/{agentId}/{userId}/{sessionId}
+                workspace-root: ./data/agent-workspaces
+                # 按用户隔离的长期记忆：./data/agent-memories/{agentId}/{userId}
+                memories-root: ./data/agent-memories
+                auto-memory-tool: true
+                file-system-tools: true
+                todo-write-tool: true
+                tool-call-listeners: true
+                glob-tool: true
+                grep-tool: true
+                list-directory-tool: true
+                shell-tool: true
               tool-skills-list:
                 - type: resource
                   path: /agent/skills

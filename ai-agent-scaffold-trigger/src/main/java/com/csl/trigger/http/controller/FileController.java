@@ -13,12 +13,14 @@ import com.csl.types.enums.file.FileUploadBizEnum;
 import com.csl.types.exception.BusinessException;
 import com.csl.types.exception.ThrowUtils;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -45,9 +47,9 @@ public class FileController {
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(key = "'uploadFile:' + (#uploadFileRequest != null && #uploadFileRequest.biz != null ? #uploadFileRequest.biz.value : 'unknown')")
-    @Operation(summary = "文件上传", description = "上传文件到腾讯云COS，返回文件可访问地址")
+    @Operation(tags = "FileController", summary = "文件上传", description = "上传文件到腾讯云COS，返回文件可访问地址")
     public BaseResponse<String> uploadFile(
-             MultipartFile multipartFile,
+             @RequestPart("file") @Schema(type = "string", format = "binary", description = "上传的文件") MultipartFile multipartFile,
             UploadFileRequest uploadFileRequest) {
         ThrowUtils.throwIf(uploadFileRequest == null, ResponseCode.PARAMS_ERROR);
 

@@ -86,10 +86,26 @@ public class DefaultArmoryFactory {
          * 共享数据
          */
         private final Map<String, Object> data = new HashMap<>();
+
         /**
-         * 工具回调列表（Spring AI 格式）
+         * Agent 级共享工具（MCP / skills）；按会话重建时由模板传入，避免重复建连
          */
-        private List<ToolCallback> toolCallbackList = new ArrayList<>();
+        private List<ToolCallback> sharedToolCallbacks;
+
+        /**
+         * 当前用户 ID（按会话装配时使用）
+         */
+        private String userId;
+
+        /**
+         * 当前会话 ID（按会话装配时使用）
+         */
+        private String sessionId;
+
+        /**
+         * 是否为按会话重建运行时；true 时 RunnerNode 不注册全局 Spring Bean
+         */
+        private boolean sessionScoped;
 
         /**
          * 写入共享数据。

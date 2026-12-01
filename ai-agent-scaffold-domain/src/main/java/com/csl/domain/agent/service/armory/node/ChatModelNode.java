@@ -5,27 +5,14 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
-import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
-import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpClientFactory;
-import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
-import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.openai.client.OpenAIClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * @Author 陈世流
@@ -37,8 +24,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ChatModelNode extends AbstractArmorySupport {
     private final AgentNode agentNode;
-    private final DefaultMcpClientFactory defaultMcpClientFactory;
-    private final IToolSkillsCreateService toolSkillsCreateService;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -62,63 +47,20 @@ public class ChatModelNode extends AbstractArmorySupport {
         // 获取会话模型配置
         AiAgentConfigTableVO.Module.ChatModel chatModelConfig = aiAgentConfigTableVO.getModule().getChatModel();
 
-        // 构建 MCP 客户端 (工厂)
-        List<ToolCallback> toolCallbackList = new ArrayList<>();
-        List<AiAgentConfigTableVO.Module.ChatModel.ToolMcp> toolMcpList = chatModelConfig.getToolMcpList();
-        if (CollectionUtils.isNotEmpty(toolMcpList)) {
-            for (AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp : toolMcpList) {
-                IToolMcpCreateService toolMcpCreateService = defaultMcpClientFactory.getToolMcpCreateService(toolMcp);
-                ToolCallback[] toolCallbacks = toolMcpCreateService.buildToolCallback(toolMcp);
+        // 按会话重建运行时时复用模板 ChatModel
+        if (dynamicContext.getChatModel() == null) {
+            OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
+                    .model(chatModelConfig.getModelName());
 
-                // 部分 MCP 服务声明了当前应用无权限使用的可选参数，大模型自动填充会导致服务端报错，
-                // 这里按配置在调用前剔除这些参数（两种执行模式都生效）。
-                Set<String> ignoredParameters = CollectionUtils.isEmpty(toolMcp.getIgnoredParameters())
-                        ? Set.of() : new HashSet<>(toolMcp.getIgnoredParameters());
-
-                for (ToolCallback toolCallback : toolCallbacks) {
-                    toolCallbackList.add(ignoredParameters.isEmpty()
-                            ? toolCallback
-                            : new IgnoredParameterToolCallback(toolCallback, ignoredParameters));
-                }
-            }
+            // 创建会话模型
+            ChatModel chatModel = OpenAiChatModel.builder()
+                    .openAiClient(openAiClient)
+                    .openAiClientAsync(openAiClient.async())
+                    .options(optionsBuilder.build())
+                    .build();
+            // 存储到上下文,供后续节点使用
+            dynamicContext.setChatModel(chatModel);
         }
-
-        // 构建 skills 服务
-        List<AiAgentConfigTableVO.Module.ChatModel.ToolSkills> toolSkillsList = chatModelConfig.getToolSkillsList();
-        if (CollectionUtils.isNotEmpty(toolSkillsList)) {
-            for (AiAgentConfigTableVO.Module.ChatModel.ToolSkills toolSkills : toolSkillsList) {
-                ToolCallback[] toolCallbacks = toolSkillsCreateService.buildToolCallbacks(toolSkills);
-                toolCallbackList.addAll(List.of(toolCallbacks));
-            }
-        }
-
-        // OpenAI 兼容接口要求 function name 唯一；MCP / skills / 本地工具可能返回同名定义，
-        // 这里按名称去重（保留第一个），否则请求会报 400: Tool names must be unique。
-        Map<String, ToolCallback> uniqueToolCallbacks = new LinkedHashMap<>();
-        for (ToolCallback toolCallback : toolCallbackList) {
-            String toolName = toolCallback.getToolDefinition().name();
-            if (uniqueToolCallbacks.putIfAbsent(toolName, toolCallback) != null) {
-                log.warn("检测到重复工具名 [{}]，已忽略重复定义", toolName);
-            }
-        }
-
-        toolCallbackList = new ArrayList<>(uniqueToolCallbacks.values());
-        log.info("Ai Agent 装配工具列表: {}", uniqueToolCallbacks.keySet());
-
-        // 存储工具回调列表，供 AgentNode 在 ADK 模式下适配成 BaseTool
-        dynamicContext.setToolCallbackList(toolCallbackList);
-
-        OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
-                .model(chatModelConfig.getModelName());
-
-        // 创建会话模型
-        ChatModel chatModel = OpenAiChatModel.builder()
-                .openAiClient(openAiClient)
-                .openAiClientAsync(openAiClient.async())
-                .options(optionsBuilder.build())
-                .build();
-        // 存储到上下文,供后续节点使用
-        dynamicContext.setChatModel(chatModel);
         return router(requestParameter, dynamicContext);
     }
 

@@ -64,10 +64,17 @@ public class RunnerNode extends AbstractArmorySupport {
                 .agentName(agentName)
                 .agentDesc(agentDesc)
                 .runner(runner)
+                // 供按会话重建运行时复用，避免重复创建客户端/MCP 连接
+                .config(aiAgentConfigTableVO)
+                .chatModel(dynamicContext.getChatModel())
+                .openAiClient(dynamicContext.getOpenAiClient())
+                .sharedToolCallbacks(dynamicContext.getSharedToolCallbacks())
                 .build();
 
-        // 注册到 Spring 容器
-        registerBean(agentId, AiAgentRegisterVO.class, aiAgentRegisterVO);
+        // 只有 Agent 级模板才注册为全局 Bean；按会话重建的运行时不覆盖模板
+        if (!dynamicContext.isSessionScoped()) {
+            registerBean(agentId, AiAgentRegisterVO.class, aiAgentRegisterVO);
+        }
         // 返回注册对象
         return aiAgentRegisterVO;
     }

@@ -7,12 +7,14 @@ import com.csl.domain.agent.model.valobj.enums.AgentEventType;
 import com.csl.domain.agent.service.IChatService;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.chat.converter.AgentStreamEventConverter;
+import com.csl.domain.agent.service.runtime.AgentRunnerService;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import com.google.adk.agents.RunConfig;
 import com.google.adk.events.Event;
 import com.google.adk.runner.InMemoryRunner;
-import com.google.genai.types.*;
+import com.google.genai.types.Content;
+import com.google.genai.types.Part;
 import io.reactivex.rxjava3.core.Flowable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,13 +22,11 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 /**
  * @Author 陈世流
@@ -38,10 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class ChatServiceImpl implements IChatService {
     private final DefaultArmoryFactory defaultArmoryFactory;
-    /**
-     * 基于内存的用户会话映射
-     */
-    private final Map<String, String> userSessions = new ConcurrentHashMap<>();
+    private final AgentRunnerService agentRunnerService;
     /**
      * 模型角色
      */
@@ -68,17 +65,14 @@ public class ChatServiceImpl implements IChatService {
         AiAgentRegisterVO aiAgentRegisterVO = getAiAgentRegisterVO(agentId);
 
         String appName = aiAgentRegisterVO.getAppName();
-        InMemoryRunner runner = aiAgentRegisterVO.getRunner();
-        String sessionKey = buildSessionKey(agentId, userId);
-        // 创建会话并返回会话ID
-        return userSessions.computeIfAbsent(sessionKey, key -> runner.sessionService()
-                .createSession(appName, userId)
+        // 每次调用都创建新会话（会话 ID 由服务端预生成，便于确定会话工作区）；
+        // 长期记忆按 userId 隔离，因此同一用户跨会话仍能共享 AutoMemory。
+        String newSessionId = UUID.randomUUID().toString().replace("-", "");
+        InMemoryRunner runner = agentRunnerService.createRunner(agentId, userId, newSessionId);
+        return runner.sessionService()
+                .createSession(appName, userId, Map.of(), newSessionId)
                 .blockingGet()
-                .id());
-    }
-
-    private String buildSessionKey(String agentId, String userId) {
-        return agentId + ":" + userId;
+                .id();
     }
 
     /**
@@ -162,8 +156,8 @@ public class ChatServiceImpl implements IChatService {
                 .parts(buildParts(chatCommandEntity))
                 .build();
 
-        // 获取运行器并执行
-        InMemoryRunner runner = aiAgentRegisterVO.getRunner();
+        // 获取当前会话对应的运行器并执行（会话级工作区/记忆由 AgentRunnerService 装配）
+        InMemoryRunner runner = agentRunnerService.getRunner(agentId, userId, sessionId);
         return runner.runAsync(userId, sessionId, content, runConfig);
     }
 

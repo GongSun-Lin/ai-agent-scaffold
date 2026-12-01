@@ -118,6 +118,11 @@ public class AiAgentConfigTableVO {
             private List<ToolSkills> toolSkillsList;
 
             /**
+             * 其他工具配置
+             */
+            private OtherTool otherTool;
+
+            /**
              * 工具MCP配置
              */
             @Data
@@ -250,6 +255,92 @@ public class AiAgentConfigTableVO {
                  */
                 private String path;
 
+            }
+
+            /**
+             * 其他工具配置。
+             *
+             * <p><b>默认全部关闭，按 Agent 形态开启。</b></p>
+             * <ul>
+             *   <li><b>文件/代码/工作区类 Agent</b>（Claude Code、DeepSeek Harness、代码助手、
+             *       沙箱代码解释器）：可开启 fileSystemTools / grepTool / globTool / listDirectoryTool；
+             *       shellTool 只能在 Docker/沙箱等隔离环境中开启，禁止把宿主机 Shell 暴露给公网用户。</li>
+             *   <li><b>普通网页问答 Agent</b>：一般不需要 fileSystemTools / grepTool / globTool / shellTool，
+             *       避免模型读写服务器文件或执行命令；用户上传文件应走平台的文件/知识库能力。</li>
+             *   <li><b>todoWriteTool</b>：只记录任务进度，不触碰系统资源，问答和工作区 Agent 都可开启。</li>
+             *   <li><b>autoMemoryTool</b>：跨会话记忆，属于 Agent 自身数据，不是用户工作区工具；
+             *       建议配置 memoriesRoot，代码会按 {memoriesRoot}/{agentId}/{userId} 自动隔离；
+             *       单用户/本地模式也可以配置固定的 memoriesDir。</li>
+             *   <li><b>toolCallListeners</b>：不是工具，而是 ToolCallback 装饰器，
+             *       用于记录工具名、入参、结果、耗时和异常。</li>
+             * </ul>
+             *
+             * <p><b>目录隔离：</b>配置 workspaceRoot 后，文件/搜索/Shell 工具会按
+             * {workspaceRoot}/{agentId}/{userId}/{sessionId} 为每个会话创建独立工作区；
+             * 未配置时退回 workspace（所有会话共享，仅适合单用户/本地测试）；
+             * 两者都为空则不限制目录。多租户/公网场景请务必配置 workspaceRoot，并配合沙箱隔离 Shell。</p>
+             *
+             * <p><b>AutoMemory 提示词：</b>开启 autoMemoryTool 后，代码会自动注入 spring-ai-agent-utils-0.14.0.jar
+             * classpath:/prompt/AUTO_MEMORY_TOOLS_SYSTEM_PROMPT.md，并把其中的记忆根目录占位符
+             * 替换成当前 userId 对应的真实目录，无需手工拼接。</p>
+             *
+             * <p>注意：AutoMemoryTools 是纯文件工具，可以和 ADK session 共存；
+             * AutoMemoryToolsAdvisor / CrossSessionRecallTools / AutoDream* 依赖 Spring AI 的
+             * ChatClient / SessionService，与 ADK 的会话体系不通用，不能直接混用。</p>
+             */
+            @Data
+            public static class OtherTool {
+                /**
+                 * 固定工作目录。未配置 workspaceRoot 时使用；两者都为空则不限制目录
+                 */
+                private String workspace;
+                /**
+                 * 每会话工作区根目录。配置后文件/搜索/Shell 工具使用
+                 * {workspaceRoot}/{agentId}/{userId}/{sessionId} 作为工作目录
+                 */
+                private String workspaceRoot;
+                /**
+                 * 每用户记忆根目录。配置后 AutoMemory 使用
+                 * {memoriesRoot}/{agentId}/{userId}
+                 */
+                private String memoriesRoot;
+                /**
+                 * 固定记忆目录（单用户/本地模式），memoriesRoot 为空时使用
+                 */
+                private String memoriesDir;
+                /**
+                 * 是否开启跨会话记忆工具（AutoMemoryTools）；
+                 * 需要配合 memoriesRoot（推荐）或 memoriesDir 使用
+                 */
+                private boolean autoMemoryTool = false;
+                /**
+                 * 是否开启文件系统工具
+                 */
+                private boolean fileSystemTools = false;
+                /**
+                 * 是否开启 grep 工具
+                 */
+                private boolean grepTool = false;
+                /**
+                 * 是否开启 Glob 工具
+                 */
+                private boolean globTool = false;
+                /**
+                 * 是否开启 Shell 工具
+                 */
+                private boolean shellTool = false;
+                /**
+                 * 是否开启目录列表工具
+                 */
+                private boolean listDirectoryTool = false;
+                /**
+                 * 是否开启工具调用监听器（ToolCallListeners 装饰器，不是工具）
+                 */
+                private boolean toolCallListeners = false;
+                /**
+                 * 是否开启长任务进度工具（TodoWrite）
+                 */
+                private boolean todoWriteTool = false;
             }
         }
 

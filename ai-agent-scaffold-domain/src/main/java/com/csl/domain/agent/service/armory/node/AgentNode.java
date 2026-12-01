@@ -5,18 +5,36 @@ import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
+import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpClientFactory;
+import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiLlm;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiTool;
+import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
+import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.LlmAgent;
 import com.google.adk.tools.BaseTool;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springaicommunity.agent.common.workspace.Workspace;
+import org.springaicommunity.agent.tools.*;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * @Author 陈世流
@@ -27,7 +45,15 @@ import java.util.List;
 @Slf4j
 @RequiredArgsConstructor
 public class AgentNode extends AbstractArmorySupport {
+
+    /**
+     * AutoMemory 系统提示词只加载一次
+     */
+    private static volatile String MEMORY_SYSTEM_PROMPT;
+
     private final AgentWorkflowNode agentWorkflowNode;
+    private final DefaultMcpClientFactory defaultMcpClientFactory;
+    private final IToolSkillsCreateService toolSkillsCreateService;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -43,24 +69,36 @@ public class AgentNode extends AbstractArmorySupport {
      */
     @Override
     protected AiAgentRegisterVO doApply(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
-        log.info("Ai Agent 装配操作 - AgentNode");
+        log.info("Ai Agent 装配操作 - AgentNode (sessionScoped={})", dynamicContext.isSessionScoped());
         ChatModel chatModel = dynamicContext.getChatModel();
 
         AiAgentConfigTableVO aiAgentConfigTableVO = requestParameter.getAiAgentConfigTableVO();
         List<AiAgentConfigTableVO.Module.Agent> agentList = aiAgentConfigTableVO.getModule().getAgents();
+        String agentId = aiAgentConfigTableVO.getAgent().getAgentId();
 
-        // ADK 模式：把 Spring AI 的 ToolCallback 适配成 ADK BaseTool
-        List<BaseTool> adkTools = dynamicContext.getToolCallbackList().stream()
-                .map(SpringAiTool::new)
-                .map(tool -> (BaseTool) tool)
-                .toList();
+        // 按配置构建工具（共享 MCP/skills + 当前作用域的本地工具），并适配成 ADK BaseTool
+        AiAgentConfigTableVO.Module.ChatModel chatModelConfig = aiAgentConfigTableVO.getModule().getChatModel();
+        List<BaseTool> adkTools = constructToolCallbacks(chatModelConfig, dynamicContext, agentId);
+
+        // AutoMemory 需要配套系统提示词，明确记忆文件的读写约定；
+        // 提示词里的 {MEMORIES_ROOT_DIERCTORY} 必须替换，否则会被 ADK 当成会话状态变量解析而报错
+        String memoryPrompt = "";
+        if (isAutoMemoryEnabled(chatModelConfig)) {
+            Path memoriesDir = resolveMemoriesDir(chatModelConfig.getOtherTool(), dynamicContext, agentId);
+            memoryPrompt = loadMemorySystemPrompt(memoriesDir);
+        }
 
         for (AiAgentConfigTableVO.Module.Agent agentConfig : agentList) {
+            String instruction = StringUtils.defaultString(agentConfig.getInstruction());
+            if (StringUtils.isNotBlank(memoryPrompt)) {
+                instruction = instruction + "\n\n" + memoryPrompt;
+            }
+
             LlmAgent.Builder agentBuilder = LlmAgent.builder()
                     .name(agentConfig.getName())
                     .description(agentConfig.getDescription())
                     // 系统提示词
-                    .instruction(agentConfig.getInstruction())
+                    .instruction(instruction)
                     // AI 回答的键名 通过这个获取输出结果
                     .outputKey(agentConfig.getOutputKey());
 
@@ -89,5 +127,319 @@ public class AgentNode extends AbstractArmorySupport {
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryFactory.DynamicContext, AiAgentRegisterVO> get(ArmoryCommandEntity requestParameter, DefaultArmoryFactory.DynamicContext dynamicContext) throws Exception {
         return agentWorkflowNode;
+    }
+
+    /**
+     * 无作用域上下文的便捷入口（测试/兼容使用）。
+     */
+    public List<BaseTool> constructToolCallbacks(AiAgentConfigTableVO.Module.ChatModel chatModelConfig) throws Exception {
+        return constructToolCallbacks(chatModelConfig, new DefaultArmoryFactory.DynamicContext(), null);
+    }
+
+    /**
+     * 按配置构建全部工具（共享 MCP/skills + 作用域本地工具），去重后适配成 ADK BaseTool。
+     *
+     * @param chatModelConfig 会话模型配置
+     * @param dynamicContext  装配上下文；按会话重建时携带 userId/sessionId 与共享工具
+     * @param agentId         智能体 ID，用于拼接会话工作区/用户记忆目录
+     */
+    public List<BaseTool> constructToolCallbacks(AiAgentConfigTableVO.Module.ChatModel chatModelConfig,
+                                                 DefaultArmoryFactory.DynamicContext dynamicContext,
+                                                 String agentId) throws Exception {
+        // 1. Agent 级共享工具：MCP + skills（按会话重建时复用，避免重复建连）
+        List<ToolCallback> shared = dynamicContext.getSharedToolCallbacks();
+        if (shared == null) {
+            shared = new ArrayList<>();
+            collectMcpToolCallbacks(shared, chatModelConfig.getToolMcpList());
+            collectSkillToolCallbacks(shared, chatModelConfig.getToolSkillsList());
+            dynamicContext.setSharedToolCallbacks(new ArrayList<>(shared));
+        }
+        List<ToolCallback> toolCallbackList = new ArrayList<>(shared);
+
+        // 2. 当前作用域的本地工具
+        AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool = chatModelConfig.getOtherTool();
+        if (otherTool != null) {
+            toolCallbackList.addAll(buildLocalToolCallbacks(otherTool, dynamicContext, agentId));
+        }
+
+        // OpenAI 兼容接口要求 function name 唯一；MCP / skills / 本地工具可能返回同名定义，
+        // 这里按名称去重（保留第一个），否则请求会报 400: Tool names must be unique。
+        List<ToolCallback> uniqueToolCallbacks = distinctByToolName(toolCallbackList);
+
+        // ToolCallListeners 是 ToolCallback 装饰器：
+        // 在转换为 ADK BaseTool 之前包一层，ADK 执行工具时的入参、结果、耗时和异常都能被观察到。
+        if (otherTool != null && otherTool.isToolCallListeners()) {
+            uniqueToolCallbacks = ToolCallListeners.wrapAll(uniqueToolCallbacks, defaultToolCallListener());
+        }
+
+        // 转换为 ADK BaseTool
+        return uniqueToolCallbacks.stream()
+                .map(SpringAiTool::new)
+                .map(tool -> (BaseTool) tool)
+                .toList();
+    }
+
+    /**
+     * 收集 MCP 工具；按配置剔除当前应用无权限使用的可选参数。
+     */
+    private void collectMcpToolCallbacks(List<ToolCallback> out,
+                                         List<AiAgentConfigTableVO.Module.ChatModel.ToolMcp> toolMcpList) throws Exception {
+        if (CollectionUtils.isEmpty(toolMcpList)) {
+            return;
+        }
+        for (AiAgentConfigTableVO.Module.ChatModel.ToolMcp toolMcp : toolMcpList) {
+            IToolMcpCreateService toolMcpCreateService = defaultMcpClientFactory.getToolMcpCreateService(toolMcp);
+            ToolCallback[] toolCallbacks = toolMcpCreateService.buildToolCallback(toolMcp);
+
+            // 部分 MCP 服务声明了当前应用无权限使用的可选参数，大模型自动填充会导致服务端报错，
+            // 这里按配置在调用前剔除这些参数（两种执行模式都生效）。
+            Set<String> ignoredParameters = CollectionUtils.isEmpty(toolMcp.getIgnoredParameters())
+                    ? Set.of() : new HashSet<>(toolMcp.getIgnoredParameters());
+
+            for (ToolCallback toolCallback : toolCallbacks) {
+                out.add(ignoredParameters.isEmpty()
+                        ? toolCallback
+                        : new IgnoredParameterToolCallback(toolCallback, ignoredParameters));
+            }
+        }
+    }
+
+    /**
+     * 收集 skills 工具。
+     */
+    private void collectSkillToolCallbacks(List<ToolCallback> out,
+                                           List<AiAgentConfigTableVO.Module.ChatModel.ToolSkills> toolSkillsList) {
+        if (CollectionUtils.isEmpty(toolSkillsList)) {
+            return;
+        }
+        for (AiAgentConfigTableVO.Module.ChatModel.ToolSkills toolSkills : toolSkillsList) {
+            out.addAll(List.of(toolSkillsCreateService.buildToolCallbacks(toolSkills)));
+        }
+    }
+
+    /**
+     * 构建本地工具（文件系统 / 搜索 / Shell / 目录列表 / Todo / AutoMemory）。
+     */
+    private List<ToolCallback> buildLocalToolCallbacks(AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool,
+                                                       DefaultArmoryFactory.DynamicContext dynamicContext,
+                                                       String agentId) {
+        List<ToolCallback> out = new ArrayList<>();
+        Path workspacePath = resolveWorkspace(otherTool, dynamicContext, agentId);
+        Workspace workspace = workspacePath == null ? null : Workspace.local(workspacePath);
+
+        if (otherTool.isGlobTool()) {
+            GlobTool.Builder builder = GlobTool.builder();
+            addLocalTool(out, workspace, builder::workspace, builder::build);
+        }
+        if (otherTool.isFileSystemTools()) {
+            FileSystemTools.Builder builder = FileSystemTools.builder();
+            addLocalTool(out, workspace, builder::workspace, builder::build);
+        }
+        if (otherTool.isGrepTool()) {
+            GrepTool.Builder builder = GrepTool.builder();
+            addLocalTool(out, workspace, builder::workspace, builder::build);
+        }
+        if (otherTool.isShellTool()) {
+            ShellTools.Builder builder = ShellTools.builder();
+            addLocalTool(out, workspace, builder::workspace, builder::build);
+        }
+        if (otherTool.isListDirectoryTool()) {
+            ListDirectoryTool.Builder builder = ListDirectoryTool.builder();
+            addLocalTool(out, workspace, builder::workspace, builder::build);
+        }
+        if (otherTool.isTodoWriteTool()) {
+            // TodoWriteTool 与 workspace 无关：事件处理器始终生效，用于任务进度展示/日志
+            TodoWriteTool todoWriteTool = TodoWriteTool.builder()
+                    .todoEventHandler(todos -> log.info("TodoWriteTool 处理任务: {}", todos))
+                    .build();
+            out.addAll(List.of(ToolCallbacks.from(todoWriteTool)));
+        }
+        if (otherTool.isAutoMemoryTool()) {
+            Path memoriesDir = resolveMemoriesDir(otherTool, dynamicContext, agentId);
+            createDirectories(memoriesDir, "记忆目录");
+            AutoMemoryTools memoryTools = AutoMemoryTools.builder()
+                    .memoriesDir(memoriesDir)
+                    .build();
+            out.addAll(List.of(ToolCallbacks.from(memoryTools)));
+            log.info("AutoMemory 启用，记忆目录: {}", memoriesDir);
+        }
+        return out;
+    }
+
+    /**
+     * 解析当前作用域的工作目录。
+     *
+     * <p>按会话装配且配置了 workspaceRoot 时：{workspaceRoot}/{agentId}/{userId}/{sessionId}；
+     * 否则回退到固定的 workspace（所有会话共享，仅适合单用户/本地测试）。</p>
+     */
+    private Path resolveWorkspace(AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool,
+                                  DefaultArmoryFactory.DynamicContext dynamicContext,
+                                  String agentId) {
+        boolean scoped = dynamicContext != null
+                && dynamicContext.isSessionScoped()
+                && StringUtils.isNotBlank(dynamicContext.getUserId())
+                && StringUtils.isNotBlank(dynamicContext.getSessionId());
+
+        if (scoped && StringUtils.isNotBlank(otherTool.getWorkspaceRoot())) {
+            Path dir = Path.of(otherTool.getWorkspaceRoot(),
+                    safeSegment(agentId),
+                    safeSegment(dynamicContext.getUserId()),
+                    safeSegment(dynamicContext.getSessionId()));
+            createDirectories(dir, "会话工作目录");
+            return dir;
+        }
+        if (scoped) {
+            log.warn("智能体[{}]未配置 workspaceRoot，文件/搜索/Shell 工具将退化为共享工作目录，多用户场景请配置", agentId);
+        }
+        String workspace = otherTool.getWorkspace();
+        if (StringUtils.isBlank(workspace)) {
+            return null;
+        }
+        Path dir = Path.of(workspace);
+        createDirectories(dir, "工作目录");
+        return dir;
+    }
+
+    /**
+     * 解析 AutoMemory 的记忆目录。
+     *
+     * <p>优先 memoriesRoot/{agentId}/{userId}；其次固定 memoriesDir；
+     * 都未配置时落在 ./data/agent-memories/{agentId}/{userId}，避免使用 /memories 落到盘根。</p>
+     */
+    private Path resolveMemoriesDir(AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool,
+                                    DefaultArmoryFactory.DynamicContext dynamicContext,
+                                    String agentId) {
+        String userId = dynamicContext == null ? null : dynamicContext.getUserId();
+        String userSegment = StringUtils.isBlank(userId) ? "default" : safeSegment(userId);
+
+        if (StringUtils.isNotBlank(otherTool.getMemoriesRoot())) {
+            return Path.of(otherTool.getMemoriesRoot(), safeSegment(agentId), userSegment);
+        }
+        if (StringUtils.isNotBlank(otherTool.getMemoriesDir())) {
+            return Path.of(otherTool.getMemoriesDir());
+        }
+        return Path.of("data", "agent-memories", safeSegment(agentId), userSegment);
+    }
+
+    /**
+     * 构建单个本地工具并转换为 ToolCallback。
+     *
+     * <p>workspace 为空时不调用 {@code builder.workspace(...)}，即不限制目录。</p>
+     *
+     * @param out                 工具回调收集列表
+     * @param workspace           工作目录；null 表示不限制
+     * @param workspaceConfigurer 把 workspace 设置到具体 builder 的方法引用
+     * @param toolSupplier        构建工具对象的方法引用
+     */
+    private static void addLocalTool(List<ToolCallback> out,
+                                     Workspace workspace,
+                                     Consumer<Workspace> workspaceConfigurer,
+                                     Supplier<?> toolSupplier) {
+        if (workspace != null) {
+            workspaceConfigurer.accept(workspace);
+        }
+        out.addAll(List.of(ToolCallbacks.from(toolSupplier.get())));
+    }
+
+    /**
+     * 按工具名去重，保留第一个。
+     */
+    private List<ToolCallback> distinctByToolName(List<ToolCallback> toolCallbackList) {
+        Map<String, ToolCallback> uniqueToolCallbacks = new LinkedHashMap<>();
+        for (ToolCallback toolCallback : toolCallbackList) {
+            String toolName = toolCallback.getToolDefinition().name();
+            if (uniqueToolCallbacks.putIfAbsent(toolName, toolCallback) != null) {
+                log.warn("检测到重复工具名 [{}]，已忽略重复定义", toolName);
+            }
+        }
+        log.info("Ai Agent 装配工具列表: {}", uniqueToolCallbacks.keySet());
+        return new ArrayList<>(uniqueToolCallbacks.values());
+    }
+
+    /**
+     * 防止 userId / sessionId 中的特殊字符破坏目录层级。
+     */
+    private static String safeSegment(String value) {
+        String segment = StringUtils.defaultIfBlank(value, "default");
+        segment = segment.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (".".equals(segment) || "..".equals(segment)) {
+            return "default";
+        }
+        return segment;
+    }
+
+    private static void createDirectories(Path dir, String desc) {
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new AgentException("创建" + desc + "失败: " + dir, e);
+        }
+    }
+
+    private static boolean isAutoMemoryEnabled(AiAgentConfigTableVO.Module.ChatModel chatModelConfig) {
+        AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool = chatModelConfig.getOtherTool();
+        return otherTool != null && otherTool.isAutoMemoryTool();
+    }
+
+    /**
+     * 加载 AutoMemory 配套系统提示词（jar 内 classpath:/prompt/AUTO_MEMORY_TOOLS_SYSTEM_PROMPT.md），
+     * 并把记忆根目录占位符替换成当前作用域的真实目录。
+     */
+    private static String loadMemorySystemPrompt(Path memoriesDir) {
+        String template = loadMemorySystemPromptTemplate();
+        return template.replace("{MEMORIES_ROOT_DIERCTORY}", memoriesDir.toString());
+    }
+
+    private static String loadMemorySystemPromptTemplate() {
+        if (MEMORY_SYSTEM_PROMPT == null) {
+            try {
+                MEMORY_SYSTEM_PROMPT = new ClassPathResource("prompt/AUTO_MEMORY_TOOLS_SYSTEM_PROMPT.md")
+                        .getContentAsString(StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                log.warn("加载 AutoMemory 系统提示词失败，记忆工具将缺少使用约定", e);
+                MEMORY_SYSTEM_PROMPT = "";
+            }
+        }
+        return MEMORY_SYSTEM_PROMPT;
+    }
+
+    /**
+     * 默认工具调用监听器：记录工具名、入参、结果、耗时和异常。
+     *
+     * <p>注意：监听器方法内部不要抛异常（见 ToolCallListener 源码约定）：
+     * beforeCall 抛异常会阻止工具执行，afterCall 抛异常会丢弃已经成功产生的结果。</p>
+     */
+    private ToolCallListener defaultToolCallListener() {
+        return new ToolCallListener() {
+            @Override
+            public Object beforeCall(String toolName, String toolInput) {
+                log.info("工具调用开始: name={}, input={}", toolName, toolInput);
+                return System.nanoTime();
+            }
+
+            @Override
+            public void afterCall(Object context, String toolName, String toolInput, String result) {
+                log.info("工具调用完成: name={}, cost={}ms, result={}", toolName,
+                        elapsedMs(context), StringUtils.abbreviate(result, 500));
+            }
+
+            @Override
+            public String onError(Object context, String toolName, String toolInput, RuntimeException exception) {
+                log.error("工具调用失败: name={}, input={}, cost={}ms",
+                        toolName, toolInput, elapsedMs(context), exception);
+                // 返回非空字符串：把失败作为工具结果返回给模型，让 agent 继续决策；
+                // 返回 null 则继续抛出异常，ADK 侧会收到错误。
+                return "工具执行失败: " + exception.getMessage();
+            }
+
+            @Override
+            public void afterCompletion(Object context, String toolName, String toolInput) {
+                log.debug("工具调用结束: name={}, cost={}ms", toolName, elapsedMs(context));
+            }
+
+            private long elapsedMs(Object context) {
+                return context instanceof Long start ? (System.nanoTime() - start) / 1_000_000 : -1L;
+            }
+        };
     }
 }
