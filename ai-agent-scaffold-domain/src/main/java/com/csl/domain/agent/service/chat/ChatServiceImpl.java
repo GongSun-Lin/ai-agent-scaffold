@@ -1,16 +1,18 @@
 package com.csl.domain.agent.service.chat;
 
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentStreamEvent;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.model.valobj.enums.AgentEventType;
 import com.csl.domain.agent.service.IChatService;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.domain.agent.service.chat.converter.AgentStreamEventConverter;
 import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import com.google.adk.agents.RunConfig;
 import com.google.adk.events.Event;
 import com.google.adk.runner.InMemoryRunner;
-import com.google.genai.types.Content;
-import com.google.genai.types.Part;
+import com.google.genai.types.*;
 import io.reactivex.rxjava3.core.Flowable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,8 +20,10 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -65,7 +69,7 @@ public class ChatServiceImpl implements IChatService {
 
         String appName = aiAgentRegisterVO.getAppName();
         InMemoryRunner runner = aiAgentRegisterVO.getRunner();
-        String sessionKey  = buildSessionKey(agentId, userId);
+        String sessionKey = buildSessionKey(agentId, userId);
         // 创建会话并返回会话ID
         return userSessions.computeIfAbsent(sessionKey, key -> runner.sessionService()
                 .createSession(appName, userId)
@@ -87,7 +91,14 @@ public class ChatServiceImpl implements IChatService {
     public List<String> handleMessage(ChatCommandEntity chatCommandEntity) {
         List<String> outputs = new ArrayList<>();
         // 阻塞收集流式结果
-        runChat(chatCommandEntity, RunConfig.builder().streamingMode(RunConfig.StreamingMode.NONE).build()).blockingForEach(event -> outputs.add(event.stringifyContent()));
+        runChat(chatCommandEntity, RunConfig.builder()
+                .streamingMode(RunConfig.StreamingMode.NONE)
+                .build())
+                .flatMapIterable(AgentStreamEventConverter::convert)
+                .filter(event -> event.getType() == AgentEventType.TEXT)
+                .map(AgentStreamEvent::getText)
+                .filter(StringUtils::isNotBlank)
+                .blockingForEach(outputs::add);
         // 返回结果
         return outputs;
     }
@@ -99,8 +110,12 @@ public class ChatServiceImpl implements IChatService {
      * @return
      */
     @Override
-    public Flowable<Event> handleMessageStream(ChatCommandEntity chatCommandEntity) {
-        return runChat(chatCommandEntity, RunConfig.builder().streamingMode(RunConfig.StreamingMode.SSE).build());
+    public Flowable<AgentStreamEvent> handleMessageStream(ChatCommandEntity chatCommandEntity) {
+        return runChat(chatCommandEntity, RunConfig.builder()
+                .streamingMode(RunConfig.StreamingMode.SSE)
+                .build())
+                .flatMapIterable(AgentStreamEventConverter::convert)
+                .doOnError(e -> log.error("流式对话失败", e));
     }
 
     // 私有辅助方法

@@ -3,7 +3,6 @@ package com.csl.domain.agent.service.armory.factory;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
-import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.node.RootNode;
 import com.csl.types.utils.SpringContextUtils;
 import com.csl.wrench3.design.framework.tree.Context;
@@ -91,10 +90,6 @@ public class DefaultArmoryFactory {
          * 工具回调列表（Spring AI 格式）
          */
         private List<ToolCallback> toolCallbackList = new ArrayList<>();
-        /**
-         * 工具执行方式，默认保持原有能力：由 Spring AI 内部执行
-         */
-        private ToolExecutionMode toolExecutionMode = ToolExecutionMode.SPRING_AI;
 
         /**
          * 写入共享数据。

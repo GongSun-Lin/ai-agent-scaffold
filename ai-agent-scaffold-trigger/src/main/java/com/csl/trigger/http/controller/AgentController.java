@@ -10,19 +10,24 @@ import com.csl.api.response.BaseResponse;
 import com.csl.api.response.ResultUtils;
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
+import com.csl.domain.agent.model.valobj.enums.AgentEventType;
 import com.csl.domain.agent.service.IAgentService;
 import com.csl.domain.agent.service.IChatService;
 import com.csl.trigger.http.converter.AgentApiConverter;
 import com.google.adk.events.Event;
+import com.google.genai.types.*;
 import io.reactivex.rxjava3.core.Flowable;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.List;
+import java.util.*;
 
 /**
  * @Author 陈世流
@@ -90,29 +95,42 @@ public class AgentController implements IAgentAPI {
      * @return
      */
     @Override
-    @PostMapping(value = "chat_stream")
+    @PostMapping(value = "chat_stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "流式对话请求", description = "流式对话请求接口")
-    public ResponseBodyEmitter chatStream(@RequestBody ChatRequest chatRequest) {
-        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
-        ResponseBodyEmitter emitter = new ResponseBodyEmitter(3 * 60 * 1000L);
-        try {
-            ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
-            chatService.handleMessageStream(chatCommand)
-                    .subscribe(event -> {
-                                try {
-                                    emitter.send(event.stringifyContent());
-                                } catch (Exception e) {
-                                    log.error("流式对话发送失败", e);
-                                    emitter.completeWithError(e);
-                                }
-                            },
-                            emitter::completeWithError,
-                            emitter::complete
-                    );
-        } catch (Exception e) {
-            log.error("流式对话失败", e);
-            emitter.completeWithError(e);
-        }
+    public SseEmitter chatStream(@RequestBody ChatRequest chatRequest) {
+        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}",
+                chatRequest.getAgentId(), chatRequest.getUserId(),
+
+                chatRequest.getMessage(), chatRequest.getSessionId());
+        SseEmitter emitter = new SseEmitter(3 * 60 * 1000L);
+        ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
+
+        chatService.handleMessageStream(chatCommand)
+                .subscribe(event -> {
+                    try {
+                        emitter.send(SseEmitter.event()
+                                .name(toSseEventName(event.getType()))
+                                .id(event.getId())
+                                .data(event));
+                    } catch (Exception e) {
+                        log.error("流式对话发送失败", e);
+                        emitter.completeWithError(e);
+                    }
+                }, emitter::completeWithError, emitter::complete);
         return emitter;
+    }
+
+    private String toSseEventName(AgentEventType type) {
+        return switch (type) {
+            case TEXT -> "message";
+            case THOUGHT -> "thought";
+            case TOOL_CALL -> "tool_call";
+            case TOOL_RESPONSE -> "tool_response";
+            case MULTIMODAL -> "multimodal";
+            case CODE -> "code";
+            case ERROR -> "error";
+            case DONE -> "done";
+            case EMPTY -> "empty";
+        };
     }
 }

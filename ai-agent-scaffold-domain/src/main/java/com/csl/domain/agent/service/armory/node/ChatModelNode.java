@@ -3,7 +3,6 @@ package com.csl.domain.agent.service.armory.node;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
-import com.csl.domain.agent.model.valobj.enums.ToolExecutionMode;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
@@ -102,25 +101,15 @@ public class ChatModelNode extends AbstractArmorySupport {
                 log.warn("检测到重复工具名 [{}]，已忽略重复定义", toolName);
             }
         }
+
         toolCallbackList = new ArrayList<>(uniqueToolCallbacks.values());
         log.info("Ai Agent 装配工具列表: {}", uniqueToolCallbacks.keySet());
 
-        // 工具执行方式：默认保持原有能力（由 Spring AI 内部执行）
-        ToolExecutionMode toolExecutionMode = chatModelConfig.getToolExecutionMode() == null
-                ? ToolExecutionMode.SPRING_AI : chatModelConfig.getToolExecutionMode();
-        // 存储工具执行方式，供后续节点使用
-        dynamicContext.setToolExecutionMode(toolExecutionMode);
         // 存储工具回调列表，供 AgentNode 在 ADK 模式下适配成 BaseTool
         dynamicContext.setToolCallbackList(toolCallbackList);
 
         OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
                 .model(chatModelConfig.getModelName());
-        // 工具不要写进 ChatModel 的默认 options：
-        // - SPRING_AI 模式由 ToolExecutingChatModel 通过 ChatClient.defaultToolCallbacks 注入一次；
-        // - ADK 模式由 SpringAiLlm 从 LlmRequest.tools() 注入。
-        // 否则 ChatClient 组装请求时会同时合并 ChatModel 默认 options 与 Prompt options，工具重复声明，
-        // OpenAI 兼容接口会返回 400: Tool names must be unique。
-        // 另外 Spring AI 2.1 已移除 internalToolExecutionEnabled，ChatModel 不再内部执行工具。
 
         // 创建会话模型
         ChatModel chatModel = OpenAiChatModel.builder()

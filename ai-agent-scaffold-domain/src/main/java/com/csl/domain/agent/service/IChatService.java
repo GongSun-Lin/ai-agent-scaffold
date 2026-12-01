@@ -1,9 +1,11 @@
 package com.csl.domain.agent.service;
 
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentStreamEvent;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.google.adk.events.Event;
 import io.reactivex.rxjava3.core.Flowable;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -35,5 +37,5 @@ public interface IChatService {
      * @param chatCommandEntity
      * @return
      */
-    Flowable<Event> handleMessageStream(ChatCommandEntity chatCommandEntity);
+    Flowable<AgentStreamEvent> handleMessageStream(ChatCommandEntity chatCommandEntity);
 }

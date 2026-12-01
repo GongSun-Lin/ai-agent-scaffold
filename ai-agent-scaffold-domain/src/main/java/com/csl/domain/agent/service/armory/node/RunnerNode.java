@@ -126,7 +126,6 @@ public class RunnerNode extends AbstractArmorySupport {
         } else {
             plugins = ImmutableList.of();
         }
-
         return new InMemoryRunner(baseAgent, appName, plugins);
     }
 }
