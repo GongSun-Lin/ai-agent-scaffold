@@ -11,6 +11,7 @@ import com.google.genai.types.*;
 import io.reactivex.rxjava3.core.Flowable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.*;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -27,6 +28,7 @@ import org.springframework.util.StringUtils;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * ADK {@link BaseLlm} 的 Spring AI 适配器（ADK 执行工具模式）。
@@ -75,24 +77,40 @@ public class SpringAiLlm extends BaseLlm {
             });
         }
         // 流式：partial chunk 只用于调用方流式展示；ADK 的 Runner 按契约不持久化
-        // partial 事件。因此流结束后必须补一个 partial=false、携带完整文本的聚合响应，
-        // 否则 AI 的自然语言回答不会写入 SessionService。
+        // partial 事件。因此流结束后必须补一个 partial=false、携带完整内容的聚合响应，
+        // 否则 AI 的思考过程和自然语言回答都不会写入 SessionService。
         return Flowable.defer(() -> {
             StringBuilder aggregatedText = new StringBuilder();
+            StringBuilder aggregatedReasoning = new StringBuilder();
             AtomicBoolean toolCallEmitted = new AtomicBoolean(false);
 
             // Spring AI 2.x 的 ChatModel.stream 返回 Reactor Flux，需要适配成 RxJava Flowable
             Flowable<LlmResponse> chunks = Flowable.fromPublisher(chatModel.stream(toPrompt(llmRequest)))
-                    .map(response -> toStreamingLlmResponse(response, aggregatedText, toolCallEmitted));
+                    .map(response -> toStreamingLlmResponse(
+                            response, aggregatedText, aggregatedReasoning, toolCallEmitted));
 
             Flowable<LlmResponse> aggregated = Flowable.defer(() -> {
-                if (toolCallEmitted.get() || aggregatedText.isEmpty()) {
+                if (toolCallEmitted.get()
+                        || (aggregatedText.isEmpty() && aggregatedReasoning.isEmpty())) {
                     return Flowable.empty();
+                }
+                // 正文在前、思考在后：会话列表的 last_message 预览取的是 parts[0].text，
+                // 正文放在首位能保证预览显示回答；领域转换器输出历史消息时会把
+                // thought part 排到正文前，前端据此先渲染思考过程
+                List<Part> parts = new ArrayList<>(2);
+                if (!aggregatedText.isEmpty()) {
+                    parts.add(Part.fromText(aggregatedText.toString()));
+                }
+                if (!aggregatedReasoning.isEmpty()) {
+                    parts.add(Part.builder()
+                            .text(aggregatedReasoning.toString())
+                            .thought(true)
+                            .build());
                 }
                 return Flowable.just(LlmResponse.builder()
                         .content(Content.builder()
                                 .role("model")
-                                .parts(List.of(Part.fromText(aggregatedText.toString())))
+                                .parts(parts)
                                 .build())
                         .partial(false)
                         .turnComplete(true)
@@ -217,6 +235,11 @@ public class SpringAiLlm extends BaseLlm {
         List<AssistantMessage.ToolCall> toolCalls = new ArrayList<>();
 
         for (Part part : parts) {
+            // 思考内容不回传给模型：DeepSeek 等 OpenAI 兼容服务的 reasoning_content
+            // 只用于展示，放进请求历史会破坏上下文
+            if (part.thought().orElse(false)) {
+                continue;
+            }
             if (part.text().isPresent()) {
                 text.append(part.text().get());
             } else if (part.functionCall().isPresent()) {
@@ -351,8 +374,21 @@ public class SpringAiLlm extends BaseLlm {
     private Content toContent(AssistantMessage assistantMessage) {
         List<Part> parts = new ArrayList<>();
 
+        // 正文在前：会话列表的 last_message 预览取 parts[0].text；
+        // 领域转换器输出历史消息时会把 thought part 重新排到正文前
         if (StringUtils.hasText(assistantMessage.getText())) {
             parts.add(Part.fromText(assistantMessage.getText()));
+        }
+
+        // 思考内容：ADK 用 thought=true 标记，前端据此渲染思考过程；
+        // ADK 构建 LLM 上下文时会过滤 thought part，不会回传给模型
+        for (ReasoningPart reasoningPart : assistantMessage.getReasoning()) {
+            if (StringUtils.hasLength(reasoningPart.text())) {
+                parts.add(Part.builder()
+                        .text(reasoningPart.text())
+                        .thought(true)
+                        .build());
+            }
         }
 
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
@@ -374,6 +410,21 @@ public class SpringAiLlm extends BaseLlm {
     }
 
     /**
+     * 提取 Spring AI 2.1 {@link AssistantMessage} 中的推理（思考）文本。
+     *
+     * <p>OpenAI 兼容服务返回的 {@code reasoning_content}/{@code reasoning} 会被 Spring AI
+     * 映射为 {@link ReasoningPart}；流式 chunk 里每个 part 都是增量片段，直接拼接即为本
+     * chunk 的思考内容。用 {@code hasLength} 而不是 {@code hasText}，因为思考增量可能只是
+     * 一个空格或换行。</p>
+     */
+    private String reasoningText(AssistantMessage assistantMessage) {
+        return assistantMessage.getReasoning().stream()
+                .map(ReasoningPart::text)
+                .filter(StringUtils::hasLength)
+                .collect(Collectors.joining());
+    }
+
+    /**
      * Spring AI 流式 chunk -> ADK LlmResponse。
      *
      * <p>ADK 用两个标记驱动流式：
@@ -387,6 +438,7 @@ public class SpringAiLlm extends BaseLlm {
      */
     private LlmResponse toStreamingLlmResponse(ChatResponse chatResponse,
                                                StringBuilder aggregatedText,
+                                               StringBuilder aggregatedReasoning,
                                                AtomicBoolean toolCallEmitted) {
         if (chatResponse == null || chatResponse.getResults().isEmpty()) {
             // 没有结果
@@ -396,6 +448,10 @@ public class SpringAiLlm extends BaseLlm {
         AssistantMessage assistantMessage = generation.getOutput();
         boolean hasText = StringUtils.hasText(assistantMessage.getText());
         boolean hasToolCalls = !assistantMessage.getToolCalls().isEmpty();
+        // Spring AI 2.1 把 OpenAI 兼容服务返回的 reasoning_content/reasoning 映射为
+        // ReasoningPart；流式 chunk 里是增量文本，必须转成 thought part 下发，
+        // 否则思考内容会被丢弃，前端只能等到最终回答才有内容
+        String reasoning = reasoningText(assistantMessage);
 
         if (hasToolCalls) {
             // 工具调用必须是完整响应；把此前流式累积的文本一起带上，避免前导文本丢失
@@ -414,20 +470,33 @@ public class SpringAiLlm extends BaseLlm {
                     .build();
         }
 
-        if (hasText) {
-            // 文本增量：只用于流式展示，由 Runner 之后补的聚合响应负责落库
-            aggregatedText.append(assistantMessage.getText());
+        if (hasText || StringUtils.hasLength(reasoning)) {
+            List<Part> parts = new ArrayList<>(2);
+            // 思考增量：ADK 事件里是 thought part，下游转换为 THOUGHT 流式事件；
+            // 同时累加，流结束后随聚合响应落库，历史会话才能回放思考过程
+            if (StringUtils.hasLength(reasoning)) {
+                aggregatedReasoning.append(reasoning);
+                parts.add(Part.builder()
+                        .text(reasoning)
+                        .thought(true)
+                        .build());
+            }
+            if (hasText) {
+                // 文本增量：只用于流式展示，由 Runner 之后补的聚合响应负责落库
+                aggregatedText.append(assistantMessage.getText());
+                parts.add(Part.fromText(assistantMessage.getText()));
+            }
             return LlmResponse.builder()
                     .content(Content.builder()
                             .role("model")
-                            .parts(List.of(Part.fromText(assistantMessage.getText())))
+                            .parts(parts)
                             .build())
                     .partial(true)
                     .turnComplete(false)
                     .build();
         }
 
-        // 只有 finishReason、没有 text/tool call 的 chunk：忽略；
+        // 只有 finishReason、没有 text/tool call/reasoning 的 chunk：忽略；
         // 流结束后的聚合响应会携带完整文本
         return LlmResponse.builder().build();
     }

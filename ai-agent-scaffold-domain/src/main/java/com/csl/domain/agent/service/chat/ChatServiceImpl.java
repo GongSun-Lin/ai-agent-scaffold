@@ -188,20 +188,28 @@ public class ChatServiceImpl implements IChatService {
     @Override
     public Flowable<AgentStreamEvent> handleMessageStream(ChatCommandEntity chatCommandEntity) {
         AtomicBoolean sawPartialText = new AtomicBoolean(false);
+        AtomicBoolean sawPartialThought = new AtomicBoolean(false);
         return runChat(chatCommandEntity, RunConfig.builder()
                 .streamingMode(RunConfig.StreamingMode.SSE)
                 .build())
                 .flatMapIterable(event -> {
-                    boolean partialText = event.partial().orElse(false)
-                            && event.content()
-                            .flatMap(Content::parts)
-                            .map(parts -> parts.stream().anyMatch(part ->
-                                    part.text().isPresent() && !part.thought().orElse(false)))
-                            .orElse(false);
-                    if (partialText) {
-                        sawPartialText.set(true);
+                    if (event.partial().orElse(false)) {
+                        event.content().flatMap(Content::parts).ifPresent(parts -> {
+                            for (Part part : parts) {
+                                if (part.text().isEmpty()) {
+                                    continue;
+                                }
+                                if (part.thought().orElse(false)) {
+                                    sawPartialThought.set(true);
+                                } else {
+                                    sawPartialText.set(true);
+                                }
+                            }
+                        });
                     }
-                    return AgentStreamEventConverter.convert(event, sawPartialText.get());
+                    // 聚合响应里的正文/思考在流式阶段已经下发过，避免重复推给前端
+                    return AgentStreamEventConverter.convert(
+                            event, sawPartialText.get(), sawPartialThought.get());
                 })
                 .doOnError(e -> log.error("流式对话失败", e));
     }
