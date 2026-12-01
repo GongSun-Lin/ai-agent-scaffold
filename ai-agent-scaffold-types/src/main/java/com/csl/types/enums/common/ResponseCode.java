@@ -27,8 +27,9 @@ public enum ResponseCode {
     CRAWLER_BAN(42920, "访问频繁已被封禁！"),
     FALLBACK_ERROR(50002, "服务异常！"),
     DUPLICATE_KEY_ERROR(50003, "重复键异常！"),
-    E0001(50004, "智能体ID不存在"),
-    E0002(50005, "智能体MCP配置不在可加载范围");
+    E0001(50004, "智能体ID不存在！"),
+    E0002(50005, "智能体MCP配置不在可加载范围！"),
+    SESSION_NOT_FOUND(50006, "会话不存在！");
     /**
      * 状态码
      */

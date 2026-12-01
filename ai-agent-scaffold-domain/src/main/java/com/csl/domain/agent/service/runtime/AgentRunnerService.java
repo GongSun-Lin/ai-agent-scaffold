@@ -3,14 +3,17 @@ package com.csl.domain.agent.service.runtime;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
+import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
-import com.google.adk.runner.InMemoryRunner;
+import com.google.adk.runner.Runner;
+import com.google.adk.sessions.GetSessionConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -18,9 +21,13 @@ import java.util.concurrent.atomic.AtomicLong;
  * 按会话创建/缓存智能体运行时。
  *
  * <p>Agent 级模板仍由启动时的装配链生成（MCP/skills 等共享工具只建一次）；
- * 每个会话通过本服务重建一次 LlmAgent + InMemoryRunner，使本地工具按
- * userId/sessionId 使用独立的工作区和记忆目录。单用户场景下 userId/sessionId
- * 固定，行为与共享运行时一致。</p>
+ * 每个会话通过本服务重建一次 LlmAgent + Runner，使本地工具按
+ * userId/sessionId 使用独立的工作区和记忆目录。</p>
+ *
+ * <p><b>Runner 缓存只是运行时缓存，不是会话事实来源。</b>会话数据在
+ * {@link com.google.adk.sessions.BaseSessionService}（MySQL 或内存）里；
+ * 进程重启、缓存淘汰或换节点后，本缓存可能为空，此时按同一
+ * (agentId,userId,sessionId) 重建 Runner 即可，不能据此判定会话不存在。</p>
  *
  * @Author 陈世流
  */
@@ -30,7 +37,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class AgentRunnerService {
 
     /**
-     * 空闲运行时保留时长；超过后可被清理（会话本身也是内存态）
+     * 空闲运行时保留时长；超过后可被清理。仅影响 Runner 实例，不影响会话数据。
      */
     private static final long IDLE_TTL_MILLIS = Duration.ofHours(12).toMillis();
 
@@ -51,7 +58,7 @@ public class AgentRunnerService {
      * @param sessionId 会话 ID（由调用方预先生成，便于确定工作目录）
      * @return 会话级 runner
      */
-    public InMemoryRunner createRunner(String agentId, String userId, String sessionId) {
+    public Runner createRunner(String agentId, String userId, String sessionId) {
         String key = key(agentId, userId, sessionId);
         RunnerHolder existing = runners.get(key);
         if (existing != null) {
@@ -96,15 +103,41 @@ public class AgentRunnerService {
     }
 
     /**
-     * 获取已创建的会话级运行时；不存在时说明会话已过期。
+     * 获取会话级运行时；缓存未命中时按同一 sessionId 重建。
+     *
+     * <p>重建后校验会话是否真的存在：会话在 MySQL 里存在则直接使用；
+     * 不存在则清理缓存并抛出业务异常，避免把裸 IllegalArgumentException
+     * 从 Runner 暴露给接口层。</p>
      */
-    public InMemoryRunner getRunner(String agentId, String userId, String sessionId) {
-        RunnerHolder holder = runners.get(key(agentId, userId, sessionId));
-        if (holder == null) {
-            throw new AgentException("会话不存在或已过期，请重新创建会话");
+    public Runner getRunner(String agentId, String userId, String sessionId) {
+        String key = key(agentId, userId, sessionId);
+        RunnerHolder holder = runners.get(key);
+        if (holder != null) {
+            holder.touch();
+            return holder.runner();
         }
-        holder.touch();
-        return holder.runner();
+
+        // 运行时被回收 / 进程重启 / 换节点：重建，会话数据仍在 SessionService 中
+        Runner runner = createRunner(agentId, userId, sessionId);
+
+        AiAgentRegisterVO template = defaultArmoryFactory.getAiAgentRegisterVO(agentId);
+        if (template == null) {
+            runners.remove(key);
+            throw new AgentException(ResponseCode.E0001);
+        }
+
+        // numRecentEvents=0 只校验会话元数据，不加载事件列表
+        boolean sessionExists = !runner.sessionService()
+                .getSession(template.getAppName(), userId, sessionId,
+                        Optional.of(GetSessionConfig.builder().numRecentEvents(0).build()))
+                .isEmpty()
+                .blockingGet();
+
+        if (!sessionExists) {
+            runners.remove(key);
+            throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
+        }
+        return runner;
     }
 
     private static String key(String agentId, String userId, String sessionId) {
@@ -127,15 +160,15 @@ public class AgentRunnerService {
      */
     private static final class RunnerHolder {
 
-        private final InMemoryRunner runner;
+        private final Runner runner;
 
         private final AtomicLong lastAccess = new AtomicLong(System.currentTimeMillis());
 
-        private RunnerHolder(InMemoryRunner runner) {
+        private RunnerHolder(Runner runner) {
             this.runner = runner;
         }
 
-        private InMemoryRunner runner() {
+        private Runner runner() {
             return runner;
         }
 

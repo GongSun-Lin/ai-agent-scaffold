@@ -25,6 +25,7 @@ import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 /**
@@ -73,9 +74,33 @@ public class SpringAiLlm extends BaseLlm {
                 return toLlmResponse(chatModel.call(prompt));
             });
         }
-        // 流式
-        return Flowable.defer(() -> chatModel.stream(toPrompt(llmRequest)))
-                .map(this::toStreamingLlmResponse);
+        // 流式：partial chunk 只用于调用方流式展示；ADK 的 Runner 按契约不持久化
+        // partial 事件。因此流结束后必须补一个 partial=false、携带完整文本的聚合响应，
+        // 否则 AI 的自然语言回答不会写入 SessionService。
+        return Flowable.defer(() -> {
+            StringBuilder aggregatedText = new StringBuilder();
+            AtomicBoolean toolCallEmitted = new AtomicBoolean(false);
+
+            // Spring AI 2.x 的 ChatModel.stream 返回 Reactor Flux，需要适配成 RxJava Flowable
+            Flowable<LlmResponse> chunks = Flowable.fromPublisher(chatModel.stream(toPrompt(llmRequest)))
+                    .map(response -> toStreamingLlmResponse(response, aggregatedText, toolCallEmitted));
+
+            Flowable<LlmResponse> aggregated = Flowable.defer(() -> {
+                if (toolCallEmitted.get() || aggregatedText.length() == 0) {
+                    return Flowable.empty();
+                }
+                return Flowable.just(LlmResponse.builder()
+                        .content(Content.builder()
+                                .role("model")
+                                .parts(List.of(Part.fromText(aggregatedText.toString())))
+                                .build())
+                        .partial(false)
+                        .turnComplete(true)
+                        .build());
+            });
+
+            return chunks.concatWith(aggregated);
+        });
     }
 
     @Override
@@ -360,46 +385,51 @@ public class SpringAiLlm extends BaseLlm {
      * <p>工具调用必须作为<b>完整响应</b>（partial=false）交给 ADK，
      * 否则 ADK 无法拿到完整参数执行工具。</p>
      */
-    private LlmResponse toStreamingLlmResponse(ChatResponse chatResponse) {
+    private LlmResponse toStreamingLlmResponse(ChatResponse chatResponse,
+                                               StringBuilder aggregatedText,
+                                               AtomicBoolean toolCallEmitted) {
         if (chatResponse == null || chatResponse.getResults().isEmpty()) {
             // 没有结果
             return LlmResponse.builder().build();
         }
-        log.info("Spring AI chat response: {}", chatResponse.getResult().getOutput());
         Generation generation = chatResponse.getResult();
         AssistantMessage assistantMessage = generation.getOutput();
         boolean hasText = StringUtils.hasText(assistantMessage.getText());
         boolean hasToolCalls = !assistantMessage.getToolCalls().isEmpty();
-        // 工具调用 chunk视为完整响应；否则由 finishReason 判断是否本轮结束
-        boolean turnComplete = hasToolCalls || isTurnComplete(generation);
 
-        // 空 delta 且不是结束标记：返回空响应，BaseLlmFlow 会忽略
-        if (!hasText && !hasToolCalls) {
+        if (hasToolCalls) {
+            // 工具调用必须是完整响应；把此前流式累积的文本一起带上，避免前导文本丢失
+            toolCallEmitted.set(true);
+            Content content = toContent(assistantMessage);
+            if (aggregatedText.length() > 0) {
+                List<Part> parts = new ArrayList<>();
+                parts.add(Part.fromText(aggregatedText.toString()));
+                content.parts().ifPresent(parts::addAll);
+                content = Content.builder().role("model").parts(parts).build();
+            }
             return LlmResponse.builder()
+                    .content(content)
                     .partial(false)
-                    .turnComplete(turnComplete)
+                    .turnComplete(true)
                     .build();
         }
-        return LlmResponse.builder()
-                .content(toContent(assistantMessage))
-                // 文本增量标 partial；工具调用必须是完整响应
-                .partial(!hasToolCalls)
-                .turnComplete(turnComplete)
-                .build();
-    }
 
-    /**
-     * 判断是否为最后一个 chunk。
-     *
-     * <p>Spring AI 的中间 chunk 的 finishReason 为空，最后一个 chunk 才会出现
-     * STOP / LENGTH / TOOL_CALLS 等值，所以用“finishReason 是否有值”判断即可。</p>
-     */
-    private boolean isTurnComplete(Generation generation) {
-        if (generation == null || generation.getMetadata() == null) {
-            return false;
+        if (hasText) {
+            // 文本增量：只用于流式展示，由 Runner 之后补的聚合响应负责落库
+            aggregatedText.append(assistantMessage.getText());
+            return LlmResponse.builder()
+                    .content(Content.builder()
+                            .role("model")
+                            .parts(List.of(Part.fromText(assistantMessage.getText())))
+                            .build())
+                    .partial(true)
+                    .turnComplete(false)
+                    .build();
         }
-        String finishReason = generation.getMetadata().getFinishReason();
-        return StringUtils.hasText(finishReason) && !"NULL".equalsIgnoreCase(finishReason);
+
+        // 只有 finishReason、没有 text/tool call 的 chunk：忽略；
+        // 流结束后的聚合响应会携带完整文本
+        return LlmResponse.builder().build();
     }
 
     private Map<String, Object> parseJson(String json) {

@@ -9,14 +9,16 @@ import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.BaseAgent;
+import com.google.adk.artifacts.InMemoryArtifactService;
+import com.google.adk.memory.InMemoryMemoryService;
 import com.google.adk.plugins.BasePlugin;
-import com.google.adk.runner.InMemoryRunner;
+import com.google.adk.runner.Runner;
+import com.google.adk.sessions.BaseSessionService;
 import com.google.common.collect.ImmutableList;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -31,6 +33,11 @@ import java.util.List;
 @Slf4j
 @RequiredArgsConstructor
 public class RunnerNode extends AbstractArmorySupport {
+
+    /**
+     * 全局共享的 SessionService（MySQL 或内存实现由 AdkSessionServiceConfig 决定）。
+     */
+    private final BaseSessionService sessionService;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -55,7 +62,7 @@ public class RunnerNode extends AbstractArmorySupport {
         String agentName = agent.getAgentName();
         String agentDesc = agent.getAgentDesc();
 
-        InMemoryRunner runner = getInMemoryRunner(dynamicContext, aiAgentConfigTableVO, appName);
+        Runner runner = getRunner(dynamicContext, aiAgentConfigTableVO, appName);
 
         // 创建 AiAgent 注册对象
         AiAgentRegisterVO aiAgentRegisterVO = AiAgentRegisterVO.builder()
@@ -98,15 +105,15 @@ public class RunnerNode extends AbstractArmorySupport {
     }
 
     /**
-     * @param dynamicContext
-     * @param aiAgentConfigTableVO
-     * @param appName
-     * @return com.google.adk.runner.@org.jspecify.annotations.NonNull InMemoryRunner
-     * @Description: 获取 InMemoryRunner
-     * @Author: 陈世流
-     * @Date: 2026/11/28 14:59
+     * 构建 Runner，并注入全局共享的 SessionService。
+     *
+     * <p>不能再用 InMemoryRunner：它在构造器内部硬编码 new InMemorySessionService()，
+     * 无法注入 MySQL 实现。这里用 Runner.builder() 显式注入 sessionService，
+     * 同时保留 InMemoryRunner 原有的 artifactService/memoryService 默认行为。</p>
      */
-    private InMemoryRunner getInMemoryRunner(DefaultArmoryFactory.DynamicContext dynamicContext, AiAgentConfigTableVO aiAgentConfigTableVO, String appName) {
+    private Runner getRunner(DefaultArmoryFactory.DynamicContext dynamicContext,
+                             AiAgentConfigTableVO aiAgentConfigTableVO,
+                             String appName) {
         // 获取上下文对象
         AiAgentConfigTableVO.Module.Runner runnerConfig = aiAgentConfigTableVO.getModule().getRunner();
 
@@ -133,6 +140,14 @@ public class RunnerNode extends AbstractArmorySupport {
         } else {
             plugins = ImmutableList.of();
         }
-        return new InMemoryRunner(baseAgent, appName, plugins);
+
+        return Runner.builder()
+                .agent(baseAgent)
+                .appName(appName)
+                .artifactService(new InMemoryArtifactService())
+                .sessionService(sessionService)
+                .memoryService(new InMemoryMemoryService())
+                .plugins(plugins)
+                .build();
     }
 }

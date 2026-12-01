@@ -20,6 +20,15 @@ public final class AgentStreamEventConverter {
     }
 
     public static List<AgentStreamEvent> convert(Event event) {
+        return convert(event, false);
+    }
+
+    /**
+     * @param suppressFinalAggregatedText 流式模式下，前端已经收到 partial 文本分片；
+     *                                    ADK 为落库补发的“非 partial 聚合文本事件”不需要再次下发，
+     *                                    否则前端会重复显示同一段回答。
+     */
+    public static List<AgentStreamEvent> convert(Event event, boolean suppressFinalAggregatedText) {
         if (event == null) {
             return List.of();
         }
@@ -45,6 +54,13 @@ public final class AgentStreamEventConverter {
         for (Part part : parts) {
             AgentEventType type = AgentEventType.typeOf(part);
             if (type == AgentEventType.EMPTY) {
+                continue;
+            }
+            // 流式回答已经通过 partial 分片下发；这条聚合文本只用于落库，不再重复下发
+            if (suppressFinalAggregatedText
+                    && type == AgentEventType.TEXT
+                    && !event.partial().orElse(false)
+                    && event.turnComplete().orElse(false)) {
                 continue;
             }
 

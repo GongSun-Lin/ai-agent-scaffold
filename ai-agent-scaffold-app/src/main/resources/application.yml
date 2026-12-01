@@ -124,8 +124,7 @@ server:
     context-path: /api
 mybatis-plus:
   mapper-locations: classpath*:mybatis/mapper/**/*.xml
-  # TODO 改为实际项目的包路径
-  type-aliases-package: com.init.infrastructure.dao.po
+  type-aliases-package: com.csl.infrastructure.dao.po
   configuration:
     # 下划线映射驼峰命名
     map-underscore-to-camel-case: true
@@ -143,6 +142,11 @@ mybatis-plus:
       datacenter-id: ${MP_DATACENTER_ID:0}
     # 关闭 MP 启动日志
     banner: false
+
+# ADK 会话持久化：mysql（默认）| memory（本地/测试兜底）
+adk:
+  session:
+    store: ${ADK_SESSION_STORE:mysql}
 # todo 对象存储
 cos:
   client:

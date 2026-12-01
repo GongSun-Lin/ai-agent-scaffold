@@ -27,7 +27,7 @@ public class ChatCommandEntity {
      */
     private String userId;
     /**
-     * 会话 ID（可选，如果不传递则自动创建一个）
+     * 会话 ID
      */
     private String sessionId;
     /**

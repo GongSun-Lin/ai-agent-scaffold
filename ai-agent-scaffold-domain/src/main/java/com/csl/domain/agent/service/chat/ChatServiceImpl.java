@@ -12,7 +12,7 @@ import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import com.google.adk.agents.RunConfig;
 import com.google.adk.events.Event;
-import com.google.adk.runner.InMemoryRunner;
+import com.google.adk.runner.Runner;
 import com.google.genai.types.Content;
 import com.google.genai.types.Part;
 import io.reactivex.rxjava3.core.Flowable;
@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * @Author 陈世流
@@ -68,7 +69,7 @@ public class ChatServiceImpl implements IChatService {
         // 每次调用都创建新会话（会话 ID 由服务端预生成，便于确定会话工作区）；
         // 长期记忆按 userId 隔离，因此同一用户跨会话仍能共享 AutoMemory。
         String newSessionId = UUID.randomUUID().toString().replace("-", "");
-        InMemoryRunner runner = agentRunnerService.createRunner(agentId, userId, newSessionId);
+        Runner runner = agentRunnerService.createRunner(agentId, userId, newSessionId);
         return runner.sessionService()
                 .createSession(appName, userId, Map.of(), newSessionId)
                 .blockingGet()
@@ -105,10 +106,22 @@ public class ChatServiceImpl implements IChatService {
      */
     @Override
     public Flowable<AgentStreamEvent> handleMessageStream(ChatCommandEntity chatCommandEntity) {
+        AtomicBoolean sawPartialText = new AtomicBoolean(false);
         return runChat(chatCommandEntity, RunConfig.builder()
                 .streamingMode(RunConfig.StreamingMode.SSE)
                 .build())
-                .flatMapIterable(AgentStreamEventConverter::convert)
+                .flatMapIterable(event -> {
+                    boolean partialText = event.partial().orElse(false)
+                            && event.content()
+                            .flatMap(Content::parts)
+                            .map(parts -> parts.stream().anyMatch(part ->
+                                    part.text().isPresent() && !part.thought().orElse(false)))
+                            .orElse(false);
+                    if (partialText) {
+                        sawPartialText.set(true);
+                    }
+                    return AgentStreamEventConverter.convert(event, sawPartialText.get());
+                })
                 .doOnError(e -> log.error("流式对话失败", e));
     }
 
@@ -140,14 +153,12 @@ public class ChatServiceImpl implements IChatService {
             throw new AgentException(ResponseCode.PARAMS_ERROR, "参数不能为空!");
         }
         String agentId = chatCommandEntity.getAgentId();
-        // 获取智能体注册信息
-        AiAgentRegisterVO aiAgentRegisterVO = getAiAgentRegisterVO(agentId);
 
         String userId = chatCommandEntity.getUserId();
         String sessionId = chatCommandEntity.getSessionId();
-        // 判断会话 ID 是否为空，如果为空则创建会话
+        // 判断会话 ID 是否为空直接报错 说明会话不存在
         if (StringUtils.isBlank(sessionId)) {
-            sessionId = createSession(agentId, userId);
+            throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
         }
 
         // 创建内容对象
@@ -157,7 +168,7 @@ public class ChatServiceImpl implements IChatService {
                 .build();
 
         // 获取当前会话对应的运行器并执行（会话级工作区/记忆由 AgentRunnerService 装配）
-        InMemoryRunner runner = agentRunnerService.getRunner(agentId, userId, sessionId);
+        Runner runner = agentRunnerService.getRunner(agentId, userId, sessionId);
         return runner.runAsync(userId, sessionId, content, runConfig);
     }
 

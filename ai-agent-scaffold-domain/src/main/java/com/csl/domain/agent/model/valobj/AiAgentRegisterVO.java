@@ -1,6 +1,6 @@
 package com.csl.domain.agent.model.valobj;
 
-import com.google.adk.runner.InMemoryRunner;
+import com.google.adk.runner.Runner;
 import com.openai.client.OpenAIClient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -44,7 +44,7 @@ public class AiAgentRegisterVO {
     /**
      * 智能体执行对象
      */
-    private InMemoryRunner runner;
+    private Runner runner;
 
     /**
      * 智能体原始配置，用于按会话重建运行时
