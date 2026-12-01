@@ -17,6 +17,8 @@ import com.google.adk.sessions.Session;
 import com.google.adk.sessions.SessionException;
 import com.google.adk.sessions.SessionNotFoundException;
 import com.google.adk.sessions.State;
+import com.google.genai.types.Content;
+import com.google.genai.types.Part;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -50,6 +52,8 @@ import java.util.UUID;
 public class MysqlSessionStore {
 
     private static final int MAX_KEY_LENGTH = 128;
+    private static final int TITLE_MAX_LENGTH = 50;
+    private static final int TITLE_SOURCE_FIRST_USER_MESSAGE = 1;
 
     private final AdkSessionMapper sessionMapper;
     private final AdkEventMapper eventMapper;
@@ -229,6 +233,9 @@ public class MysqlSessionStore {
             throw new SessionNotFoundException("Session not found: " + sessionId);
         }
 
+        // 首条用户消息自动生成标题（不覆盖客户端/用户已设置的标题）
+        applyAutoTitleIfNeeded(sessionPO, event);
+
         if (StringUtils.isBlank(event.id())) {
             event.setId(Event.generateEventId());
         }
@@ -308,6 +315,51 @@ public class MysqlSessionStore {
     // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
+
+    /**
+     * 首条用户消息自动生成标题。只在 title 为空时写入，不会覆盖用户标题。
+     */
+    private void applyAutoTitleIfNeeded(AdkSessionPO sessionPO, Event event) {
+        if (sessionPO == null || StringUtils.isNotBlank(sessionPO.getTitle())) {
+            return;
+        }
+        // 只取会话的第一条事件，避免旧会话在下一次用户消息时才被误设标题
+        if (sessionPO.getNextEventSeq() != null && sessionPO.getNextEventSeq() > 0) {
+            return;
+        }
+        if (!"user".equalsIgnoreCase(event.author())) {
+            return;
+        }
+        String title = titleFromEvent(event);
+        if (StringUtils.isBlank(title)) {
+            return;
+        }
+        int updated = sessionMapper.updateTitleIfAbsent(
+                sessionPO.getId(), title, TITLE_SOURCE_FIRST_USER_MESSAGE);
+        if (updated > 0) {
+            sessionPO.setTitle(title);
+        }
+    }
+
+    private String titleFromEvent(Event event) {
+        List<Part> parts = event.content().flatMap(Content::parts).orElse(List.of());
+
+        String text = parts.stream()
+                .map(Part::text)
+                .flatMap(Optional::stream)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
+
+        if (StringUtils.isNotBlank(text)) {
+            String normalized = text.replaceAll("\\s+", " ").trim();
+            return StringUtils.abbreviate(normalized, TITLE_MAX_LENGTH);
+        }
+
+        boolean hasMedia = parts.stream()
+                .anyMatch(part -> part.inlineData().isPresent() || part.fileData().isPresent());
+        return hasMedia ? "图片/文件会话" : null;
+    }
 
     private List<Event> loadRecentEvents(String appName,
                                          String userId,

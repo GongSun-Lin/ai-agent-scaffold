@@ -1,11 +1,10 @@
 package com.csl.domain.agent.service;
 
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentSessionDetailVO;
+import com.csl.domain.agent.model.valobj.AgentSessionPageVO;
 import com.csl.domain.agent.model.valobj.AgentStreamEvent;
-import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
-import com.google.adk.events.Event;
 import io.reactivex.rxjava3.core.Flowable;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -15,27 +14,42 @@ import java.util.List;
 public interface IChatService {
 
     /**
-     * 创建会话
-     *
-     * @param agentId
-     * @param userId
-     * @return
+     * 创建会话（标题由首条用户消息自动生成）
      */
     String createSession(String agentId, String userId);
 
     /**
+     * 创建会话，可指定标题；标题为空时由首条用户消息自动生成。
+     */
+    String createSession(String agentId, String userId, String title);
+
+    /**
      * 处理消息
-     *
-     * @param chatCommandEntity
-     * @return
      */
     List<String> handleMessage(ChatCommandEntity chatCommandEntity);
 
     /**
      * 处理消息流
-     *
-     * @param chatCommandEntity
-     * @return
      */
     Flowable<AgentStreamEvent> handleMessageStream(ChatCommandEntity chatCommandEntity);
+
+    /**
+     * 查询会话详情（含消息列表）
+     */
+    AgentSessionDetailVO getSessionDetail(String agentId, String userId, String sessionId);
+
+    /**
+     * 分页查询历史会话
+     */
+    AgentSessionPageVO listSessions(String agentId, String userId, String keyword, int page, int pageSize);
+
+    /**
+     * 删除会话
+     */
+    boolean deleteSession(String agentId, String userId, String sessionId);
+
+    /**
+     * 修改会话标题
+     */
+    void updateSessionTitle(String agentId, String userId, String sessionId, String title);
 }

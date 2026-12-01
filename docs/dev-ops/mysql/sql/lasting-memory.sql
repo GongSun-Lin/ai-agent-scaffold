@@ -9,6 +9,8 @@ create table if not exists `adk_session`
     `app_name`            varchar(128) character set utf8mb4 collate utf8mb4_0900_bin not null comment 'ADK appName',
     `user_id`             varchar(128) character set utf8mb4 collate utf8mb4_0900_bin not null comment 'ADK userId',
     `session_id`          varchar(128) character set utf8mb4 collate utf8mb4_0900_bin not null comment 'ADK Session.id，UUID 或客户端指定',
+    `title`               varchar(255)                                                         null comment '会话标题；空表示未生成',
+    `title_source`        tinyint unsigned                                            not null default 0 comment '0-未生成 1-首条用户消息 2-LLM生成 3-用户修改',
     `state`               longtext                                                    not null comment '会话级 state JSON（只含无前缀键；app:/user: 拆到全局状态表，temp: 丢弃）',
     `last_update_time_ms` bigint unsigned                                             not null default 0 comment 'ADK Session.lastUpdateTime，epoch 毫秒（UTC），单调不减',
     `next_event_seq`      bigint unsigned                                             not null default 0 comment '会话内事件序号计数器，append 时在行锁内自增',
@@ -18,6 +20,7 @@ create table if not exists `adk_session`
     primary key (`id`),
     unique key `uk_adk_session_business` (`app_name`, `user_id`, `session_id`),
     key `idx_adk_session_list` (`app_name`, `user_id`, `last_update_time_ms`, `session_id`),
+    key `idx_adk_session_title` (`app_name`, `user_id`, `title`),
     key `idx_adk_session_ttl` (`last_update_time_ms`)
 ) engine = InnoDB
   default charset = utf8mb4
@@ -95,6 +98,40 @@ create table if not exists `adk_schema_metadata`
 ) engine = InnoDB
   default charset = utf8mb4
   collate = utf8mb4_0900_ai_ci comment = 'ADK Java 持久化元数据';
+
+-- ============================================================
+-- 已有库升级（首次执行一次；新库直接执行上面的 create table 即可）
+-- ============================================================
+-- alter table `adk_session`
+--     add column `title` varchar(255) null comment '会话标题；空表示未生成' after `session_id`,
+--     add column `title_source` tinyint unsigned not null default 0
+--         comment '0-未生成 1-首条用户消息 2-LLM生成 3-用户修改' after `title`,
+--     add key `idx_adk_session_title` (`app_name`, `user_id`, `title`);
+
+-- 可选：为已有会话回填标题（取首条用户消息，截断到 255 字符）
+-- update adk_session s
+-- set s.title = (
+--         select left(json_unquote(json_extract(e.event_json, '$.content.parts[0].text')), 255)
+--         from adk_event e
+--         where e.app_name = s.app_name
+--           and e.user_id = s.user_id
+--           and e.session_id = s.session_id
+--           and e.author = 'user'
+--           and json_extract(e.event_json, '$.content.parts[0].text') is not null
+--         order by e.event_seq asc
+--         limit 1
+--     ),
+--     s.title_source = 1
+-- where (s.title is null or s.title = '')
+--   and exists (
+--     select 1
+--     from adk_event e
+--     where e.app_name = s.app_name
+--       and e.user_id = s.user_id
+--       and e.session_id = s.session_id
+--       and e.author = 'user'
+--       and json_extract(e.event_json, '$.content.parts[0].text') is not null
+--   );
 
 insert into `adk_schema_metadata` (`meta_key`, `meta_value`)
 values ('schema_version', '1'),

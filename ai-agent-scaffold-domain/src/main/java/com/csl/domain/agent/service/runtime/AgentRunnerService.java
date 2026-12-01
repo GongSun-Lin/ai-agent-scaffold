@@ -140,6 +140,13 @@ public class AgentRunnerService {
         return runner;
     }
 
+    /**
+     * 删除会话后清理运行时缓存，避免继续持有已删除会话的 Runner。
+     */
+    public void removeRunner(String agentId, String userId, String sessionId) {
+        runners.remove(key(agentId, userId, sessionId));
+    }
+
     private static String key(String agentId, String userId, String sessionId) {
         return agentId + "|" + userId + "|" + sessionId;
     }

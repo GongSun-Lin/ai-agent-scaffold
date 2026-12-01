@@ -75,14 +75,18 @@ public final class AgentStreamEventConverter {
 
             switch (type) {
                 // 回答 || 思考内容
-                case TEXT, THOUGHT ->
-                        builder.text(part.text().orElse(""));
+                case TEXT -> builder.text(part.text().orElse(""));
                 // 工具调用
                 case TOOL_CALL -> {
                     FunctionCall call = part.functionCall().get();
                     builder.toolCallId(call.id().orElse(null))
                             .toolName(call.name().orElse(""))
                             .toolArgs(call.args().orElse(Map.of()));
+                }
+                case THOUGHT -> {
+                    Boolean b = part.thought().orElse(false);
+                    Optional<String> text = part.text();
+                    builder.text(text.orElse(""));
                 }
                 // 工具调用响应
                 case TOOL_RESPONSE -> {
@@ -99,6 +103,7 @@ public final class AgentStreamEventConverter {
 
                 default -> {
                     // CODE / ERROR / DONE / EMPTY
+                    System.out.println("ignore " + GsonUtils.toJson(part));
                 }
             }
 

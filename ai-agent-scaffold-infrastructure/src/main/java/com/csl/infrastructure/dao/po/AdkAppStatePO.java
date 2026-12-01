@@ -1,6 +1,8 @@
 package com.csl.infrastructure.dao.po;
 
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,8 +23,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class AdkAppStatePO implements Serializable {
     /**
-     * ADK appName
+     * ADK appName（主键）
      */
+    @TableId(value = "app_name", type = IdType.INPUT)
     private String appName;
 
     /**

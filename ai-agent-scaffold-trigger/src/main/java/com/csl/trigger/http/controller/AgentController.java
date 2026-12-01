@@ -4,30 +4,43 @@ import com.csl.api.IAgentAPI;
 import com.csl.api.dto.request.agent.AiAgentConfigResponse;
 import com.csl.api.dto.request.agent.ChatRequest;
 import com.csl.api.dto.request.agent.CreateSessionRequest;
+import com.csl.api.dto.request.agent.SessionDeleteRequest;
+import com.csl.api.dto.request.agent.SessionDetailRequest;
+import com.csl.api.dto.request.agent.SessionListRequest;
+import com.csl.api.dto.request.agent.SessionTitleUpdateRequest;
 import com.csl.api.dto.response.agent.ChatResponse;
 import com.csl.api.dto.response.agent.CreateSessionResponse;
+import com.csl.api.dto.response.agent.SessionDeleteResponse;
+import com.csl.api.dto.response.agent.SessionDetailResponse;
+import com.csl.api.dto.response.agent.SessionListResponse;
+import com.csl.api.dto.response.agent.SessionTitleUpdateResponse;
 import com.csl.api.response.BaseResponse;
 import com.csl.api.response.ResultUtils;
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentSessionDetailVO;
+import com.csl.domain.agent.model.valobj.AgentSessionPageVO;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.enums.AgentEventType;
 import com.csl.domain.agent.service.IAgentService;
 import com.csl.domain.agent.service.IChatService;
+import com.csl.trigger.http.context.UserContext;
 import com.csl.trigger.http.converter.AgentApiConverter;
-import com.google.adk.events.Event;
-import com.google.genai.types.*;
-import io.reactivex.rxjava3.core.Flowable;
+import com.csl.types.enums.common.ResponseCode;
+import com.csl.types.exception.ThrowUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.*;
+import java.util.List;
 
 /**
  * @Author 陈世流
@@ -46,8 +59,6 @@ public class AgentController implements IAgentAPI {
 
     /**
      * 查询智能体配置列表
-     *
-     * @return
      */
     @GetMapping(value = "query_ai_agent_config_list")
     @Override
@@ -59,51 +70,48 @@ public class AgentController implements IAgentAPI {
 
     /**
      * 创建会话
-     *
-     * @param createSessionRequest
-     * @return
      */
     @Override
     @PostMapping(value = "create_session")
     @Operation(summary = "创建会话", description = "创建会话接口")
     public BaseResponse<CreateSessionResponse> createSession(@RequestBody CreateSessionRequest createSessionRequest) {
-        log.info("创建会话 agentId:{} userId:{}", createSessionRequest.getAgentId(), createSessionRequest.getUserId());
-        String session = chatService.createSession(createSessionRequest.getAgentId(), createSessionRequest.getUserId());
-        return ResultUtils.success(agentApiConverter.toCreateSessionResponse(session));
+        String userId = currentUserId();
+        String title = StringUtils.trimToNull(createSessionRequest.getTitle());
+        log.info("创建会话 agentId:{} userId:{} title:{}",
+                createSessionRequest.getAgentId(), userId, title);
+        String session = chatService.createSession(createSessionRequest.getAgentId(), userId, title);
+        return ResultUtils.success(agentApiConverter.toCreateSessionResponse(session, title));
     }
 
     /**
      * 对话请求
-     *
-     * @param chatRequest
-     * @return
      */
     @Override
     @PostMapping(value = "chat")
     @Operation(summary = "对话请求", description = "对话请求接口")
     public BaseResponse<ChatResponse> chat(@RequestBody ChatRequest chatRequest) {
-        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}", chatRequest.getAgentId(), chatRequest.getUserId(), chatRequest.getMessage(), chatRequest.getSessionId());
+        String userId = currentUserId();
+        log.info("智能体对话 agentId:{} userId:{},message:{},sessionId:{}",
+                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId());
         ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
+        chatCommand.setUserId(userId);
         List<String> contents = chatService.handleMessage(chatCommand);
         return ResultUtils.success(agentApiConverter.toChatResponse(contents));
     }
 
     /**
      * 流式对话请求
-     *
-     * @param chatRequest
-     * @return
      */
     @Override
     @PostMapping(value = "chat_stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "流式对话请求", description = "流式对话请求接口")
     public SseEmitter chatStream(@RequestBody ChatRequest chatRequest) {
+        String userId = currentUserId();
         log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}",
-                chatRequest.getAgentId(), chatRequest.getUserId(),
-
-                chatRequest.getMessage(), chatRequest.getSessionId());
+                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId());
         SseEmitter emitter = new SseEmitter(3 * 60 * 1000L);
         ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
+        chatCommand.setUserId(userId);
 
         chatService.handleMessageStream(chatCommand)
                 .subscribe(event -> {
@@ -118,6 +126,65 @@ public class AgentController implements IAgentAPI {
                     }
                 }, emitter::completeWithError, emitter::complete);
         return emitter;
+    }
+
+    /**
+     * 查询会话详情
+     */
+    @Override
+    @PostMapping(value = "session/detail")
+    @Operation(summary = "查询会话详情", description = "查询当前会话详情，包含消息列表")
+    public BaseResponse<SessionDetailResponse> getSessionDetail(@RequestBody SessionDetailRequest request) {
+        String userId = currentUserId();
+        AgentSessionDetailVO detail = chatService.getSessionDetail(
+                request.getAgentId(), userId, request.getSessionId());
+        return ResultUtils.success(agentApiConverter.toSessionDetailResponse(detail));
+    }
+
+    /**
+     * 获取历史会话列表
+     */
+    @Override
+    @PostMapping(value = "session/list")
+    @Operation(summary = "获取历史会话列表", description = "分页查询当前用户的历史会话")
+    public BaseResponse<SessionListResponse> listSessions(@RequestBody SessionListRequest request) {
+        String userId = currentUserId();
+        AgentSessionPageVO page = chatService.listSessions(
+                request.getAgentId(), userId, request.getKeyword(),
+                request.getPage(), request.getPageSize());
+        return ResultUtils.success(agentApiConverter.toSessionListResponse(page));
+    }
+
+    /**
+     * 删除会话
+     */
+    @Override
+    @PostMapping(value = "session/delete")
+    @Operation(summary = "删除会话", description = "删除会话及其事件")
+    public BaseResponse<SessionDeleteResponse> deleteSession(@RequestBody SessionDeleteRequest request) {
+        String userId = currentUserId();
+        chatService.deleteSession(request.getAgentId(), userId, request.getSessionId());
+        return ResultUtils.success(agentApiConverter.toSessionDeleteResponse(request.getSessionId()));
+    }
+
+    /**
+     * 修改会话标题
+     */
+    @Override
+    @PostMapping(value = "session/title")
+    @Operation(summary = "修改会话标题", description = "修改当前用户某个会话的标题")
+    public BaseResponse<SessionTitleUpdateResponse> updateSessionTitle(@RequestBody SessionTitleUpdateRequest request) {
+        String userId = currentUserId();
+        String title = StringUtils.trimToNull(request.getTitle());
+        chatService.updateSessionTitle(request.getAgentId(), userId, request.getSessionId(), title);
+        return ResultUtils.success(agentApiConverter.toSessionTitleUpdateResponse(
+                request.getSessionId(), title));
+    }
+
+    private String currentUserId() {
+        Long userId = UserContext.getUserId();
+        ThrowUtils.throwIf(userId == null, ResponseCode.NOT_LOGIN_ERROR);
+        return String.valueOf(userId);
     }
 
     private String toSseEventName(AgentEventType type) {

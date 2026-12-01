@@ -16,9 +16,9 @@ public class CreateSessionRequest {
     private String agentId;
 
     /**
-     * 用户ID
+     * 会话标题（可选；为空时由首条用户消息自动生成）
      */
-    @Schema(description = "用户ID")
-    private String userId;
+    @Schema(description = "会话标题，可选；为空时由首条用户消息自动生成")
+    private String title;
 
 }

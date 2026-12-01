@@ -5,7 +5,17 @@ import com.csl.api.dto.request.agent.ChatRequest;
 import com.csl.api.dto.request.agent.CreateSessionRequest;
 import com.csl.api.dto.response.agent.ChatResponse;
 import com.csl.api.dto.response.agent.CreateSessionResponse;
+import com.csl.api.dto.response.agent.SessionDeleteResponse;
+import com.csl.api.dto.response.agent.SessionDetailResponse;
+import com.csl.api.dto.response.agent.SessionListItemResponse;
+import com.csl.api.dto.response.agent.SessionListResponse;
+import com.csl.api.dto.response.agent.SessionMessageResponse;
+import com.csl.api.dto.response.agent.SessionTitleUpdateResponse;
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentSessionDetailVO;
+import com.csl.domain.agent.model.valobj.AgentSessionMessageVO;
+import com.csl.domain.agent.model.valobj.AgentSessionPageVO;
+import com.csl.domain.agent.model.valobj.AgentSessionSummaryVO;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -25,6 +35,7 @@ public interface AgentApiConverter {
      * 创建会话请求 → 会话命令。
      * <p>会话创建只需要 agentId、userId，其余对话内容字段忽略。</p>
      */
+    @Mapping(target = "userId", ignore = true)
     @Mapping(target = "sessionId", ignore = true)
     @Mapping(target = "texts", ignore = true)
     @Mapping(target = "files", ignore = true)
@@ -35,6 +46,7 @@ public interface AgentApiConverter {
      * 对话请求 → 对话命令。
      * <p>message 转为领域侧的文本内容列表，文件/内联数据暂不由该接口传递。</p>
      */
+    @Mapping(target = "userId", ignore = true)
     @Mapping(target = "texts", source = "message")
     @Mapping(target = "files", ignore = true)
     @Mapping(target = "inlineDatas", ignore = true)
@@ -66,11 +78,16 @@ public interface AgentApiConverter {
      * 会话 ID → 创建会话响应对象。
      */
     default CreateSessionResponse toCreateSessionResponse(String sessionId) {
+        return toCreateSessionResponse(sessionId, null);
+    }
+
+    default CreateSessionResponse toCreateSessionResponse(String sessionId, String title) {
         if (sessionId == null) {
             return null;
         }
         CreateSessionResponse response = new CreateSessionResponse();
         response.setSessionId(sessionId);
+        response.setTitle(title);
         return response;
     }
 
@@ -97,5 +114,25 @@ public interface AgentApiConverter {
         ChatResponse response = new ChatResponse();
         response.setContent(content);
         return response;
+    }
+
+    // ==================== 会话查询/标题 ====================
+
+    SessionDetailResponse toSessionDetailResponse(AgentSessionDetailVO vo);
+
+    List<SessionMessageResponse> toSessionMessageResponseList(List<AgentSessionMessageVO> messages);
+
+    SessionListItemResponse toSessionListItemResponse(AgentSessionSummaryVO vo);
+
+    List<SessionListItemResponse> toSessionListItemResponseList(List<AgentSessionSummaryVO> records);
+
+    SessionListResponse toSessionListResponse(AgentSessionPageVO vo);
+
+    default SessionDeleteResponse toSessionDeleteResponse(String sessionId) {
+        return new SessionDeleteResponse(sessionId, true);
+    }
+
+    default SessionTitleUpdateResponse toSessionTitleUpdateResponse(String sessionId, String title) {
+        return new SessionTitleUpdateResponse(sessionId, title);
     }
 }

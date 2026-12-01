@@ -86,7 +86,7 @@ public class SpringAiLlm extends BaseLlm {
                     .map(response -> toStreamingLlmResponse(response, aggregatedText, toolCallEmitted));
 
             Flowable<LlmResponse> aggregated = Flowable.defer(() -> {
-                if (toolCallEmitted.get() || aggregatedText.length() == 0) {
+                if (toolCallEmitted.get() || aggregatedText.isEmpty()) {
                     return Flowable.empty();
                 }
                 return Flowable.just(LlmResponse.builder()

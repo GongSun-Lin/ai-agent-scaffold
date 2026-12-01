@@ -15,11 +15,6 @@ public class ChatRequest {
     @Schema(description = "智能体 ID")
     private String agentId;
     /**
-     * 用户 ID
-     */
-    @Schema(description = "用户 ID")
-    private String userId;
-    /**
      * 会话 ID
      */
     @Schema(description = "会话 ID")

@@ -21,4 +21,10 @@ public class CreateSessionResponse {
     @Schema(description = "会话 ID")
     private String sessionId;
 
+    /**
+     * 会话标题（可能为空，后续由首条用户消息自动生成）
+     */
+    @Schema(description = "会话标题")
+    private String title;
+
 }

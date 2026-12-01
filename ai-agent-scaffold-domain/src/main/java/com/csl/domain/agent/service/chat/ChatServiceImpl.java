@@ -1,6 +1,9 @@
 package com.csl.domain.agent.service.chat;
 
+import com.csl.domain.agent.adapter.port.AgentSessionQueryPort;
 import com.csl.domain.agent.model.entity.ChatCommandEntity;
+import com.csl.domain.agent.model.valobj.AgentSessionDetailVO;
+import com.csl.domain.agent.model.valobj.AgentSessionPageVO;
 import com.csl.domain.agent.model.valobj.AgentStreamEvent;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
 import com.csl.domain.agent.model.valobj.enums.AgentEventType;
@@ -40,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class ChatServiceImpl implements IChatService {
     private final DefaultArmoryFactory defaultArmoryFactory;
     private final AgentRunnerService agentRunnerService;
+    private final AgentSessionQueryPort agentSessionQueryPort;
     /**
      * 模型角色
      */
@@ -58,10 +62,23 @@ public class ChatServiceImpl implements IChatService {
      */
     @Override
     public String createSession(String agentId, String userId) {
+        return createSession(agentId, userId, null);
+    }
+
+    /**
+     * 创建会话。标题为空时，由首条用户消息自动生成（见 MysqlSessionStore.appendEvent）。
+     */
+    @Override
+    public String createSession(String agentId, String userId, String title) {
         // 参数校验
         if (StringUtils.isAnyBlank(agentId, userId)) {
             throw new AgentException(ResponseCode.PARAMS_ERROR, "agentID 或 userID 为空!");
         }
+        String normalizedTitle = StringUtils.trimToNull(title);
+        if (normalizedTitle != null && normalizedTitle.length() > 255) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "标题长度不能超过255");
+        }
+
         // 获取智能体注册信息
         AiAgentRegisterVO aiAgentRegisterVO = getAiAgentRegisterVO(agentId);
 
@@ -70,10 +87,74 @@ public class ChatServiceImpl implements IChatService {
         // 长期记忆按 userId 隔离，因此同一用户跨会话仍能共享 AutoMemory。
         String newSessionId = UUID.randomUUID().toString().replace("-", "");
         Runner runner = agentRunnerService.createRunner(agentId, userId, newSessionId);
-        return runner.sessionService()
+        String sessionId = runner.sessionService()
                 .createSession(appName, userId, Map.of(), newSessionId)
                 .blockingGet()
                 .id();
+
+        if (normalizedTitle != null
+                && !agentSessionQueryPort.updateTitle(appName, userId, sessionId, normalizedTitle)) {
+            log.warn("创建会话后设置标题失败: agentId={}, userId={}, sessionId={}",
+                    agentId, userId, sessionId);
+        }
+        return sessionId;
+    }
+
+    @Override
+    public AgentSessionDetailVO getSessionDetail(String agentId, String userId, String sessionId) {
+        if (StringUtils.isAnyBlank(agentId, userId, sessionId)) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "agentId、userId、sessionId 不能为空");
+        }
+        String appName = getAiAgentRegisterVO(agentId).getAppName();
+        AgentSessionDetailVO detail = agentSessionQueryPort.getSessionDetail(appName, userId, sessionId);
+        if (detail == null) {
+            throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
+        }
+        return detail;
+    }
+
+    @Override
+    public AgentSessionPageVO listSessions(String agentId, String userId,
+                                           String keyword, int page, int pageSize) {
+        if (StringUtils.isAnyBlank(agentId, userId)) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "agentId、userId 不能为空");
+        }
+        if (page < 1 || pageSize < 1 || pageSize > 100) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "分页参数不合法");
+        }
+        String appName = getAiAgentRegisterVO(agentId).getAppName();
+        return agentSessionQueryPort.pageSessions(appName, userId, keyword, page, pageSize);
+    }
+
+    @Override
+    public boolean deleteSession(String agentId, String userId, String sessionId) {
+        if (StringUtils.isAnyBlank(agentId, userId, sessionId)) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "agentId、userId、sessionId 不能为空");
+        }
+        String appName = getAiAgentRegisterVO(agentId).getAppName();
+        if (!agentSessionQueryPort.deleteSession(appName, userId, sessionId)) {
+            throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
+        }
+        agentRunnerService.removeRunner(agentId, userId, sessionId);
+        return true;
+    }
+
+    @Override
+    public void updateSessionTitle(String agentId, String userId, String sessionId, String title) {
+        if (StringUtils.isAnyBlank(agentId, userId, sessionId)) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "agentId、userId、sessionId 不能为空");
+        }
+        String normalizedTitle = StringUtils.trimToNull(title);
+        if (normalizedTitle == null) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "标题不能为空");
+        }
+        if (normalizedTitle.length() > 255) {
+            throw new AgentException(ResponseCode.PARAMS_ERROR, "标题长度不能超过255");
+        }
+        String appName = getAiAgentRegisterVO(agentId).getAppName();
+        if (!agentSessionQueryPort.updateTitle(appName, userId, sessionId, normalizedTitle)) {
+            throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
+        }
     }
 
     /**

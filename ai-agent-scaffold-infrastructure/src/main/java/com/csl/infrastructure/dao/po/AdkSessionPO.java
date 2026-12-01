@@ -46,6 +46,16 @@ public class AdkSessionPO implements Serializable {
     private String sessionId;
 
     /**
+     * 会话标题；空表示未生成
+     */
+    private String title;
+
+    /**
+     * 标题来源：0-未生成 1-首条用户消息 2-LLM生成 3-用户修改
+     */
+    private Integer titleSource;
+
+    /**
      * ADK Session.lastUpdateTime，epoch 毫秒（UTC），单调不减
      */
     private Long lastUpdateTimeMs;
