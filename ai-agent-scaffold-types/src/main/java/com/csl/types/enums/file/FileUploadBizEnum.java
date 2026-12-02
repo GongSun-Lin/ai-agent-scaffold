@@ -14,7 +14,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum FileUploadBizEnum implements BaseEnum<String> {
 
-    USER_AVATAR("用户头像", "user_avatar");
+    USER_AVATAR("用户头像", "user_avatar"),
+    AGENT_CHAT("智能体对话文件", "agent_chat");
 
     private final String text;
     @JsonValue // 返回json时使用

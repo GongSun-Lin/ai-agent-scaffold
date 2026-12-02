@@ -11,6 +11,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 文件上传命令。
@@ -19,6 +20,19 @@ import java.util.Arrays;
 @Builder(toBuilder = true)
 @AllArgsConstructor
 public class FileUploadCmd {
+
+    /**
+     * 对话附件允许的扩展名
+     */
+    private static final List<String> CHAT_FILE_ALLOWED_SUFFIXES = List.of(
+            "jpg", "jpeg", "png", "webp", "gif", "bmp",
+            "pdf", "txt", "md", "csv",
+            "doc", "docx", "xls", "xlsx", "ppt", "pptx");
+
+    /**
+     * 对话附件大小上限，与 application.yml 的 multipart.max-file-size 保持一致
+     */
+    private static final long MAX_CHAT_FILE_SIZE = 10 * 1024 * 1024L;
 
     /**
      * 文件路径（COS 对象键）
@@ -75,7 +89,10 @@ public class FileUploadCmd {
         if (fileUploadBizEnum == FileUploadBizEnum.USER_AVATAR) {
             avatarValid();
         }
-        // 其他文件校验...
+        // 校验对话附件
+        if (fileUploadBizEnum == FileUploadBizEnum.AGENT_CHAT) {
+            chatFileValid();
+        }
     }
 
     /**
@@ -92,6 +109,21 @@ public class FileUploadCmd {
         }
         if (!Arrays.asList("jpeg", "jpg", "svg", "png", "webp").contains(fileSuffix)) {
             throw new BusinessException(ResponseCode.PARAMS_ERROR, "文件类型错误");
+        }
+    }
+
+    /**
+     * 校验对话附件。
+     */
+    private void chatFileValid() {
+        String fileSuffix = StringUtils.lowerCase(FileUtil.getSuffix(originalFilename));
+        if (fileSuffix == null || !CHAT_FILE_ALLOWED_SUFFIXES.contains(fileSuffix)) {
+            throw new BusinessException(ResponseCode.PARAMS_ERROR, "文件类型错误");
+        }
+        if (size > MAX_CHAT_FILE_SIZE) {
+            throw new BusinessException(ResponseCode.PARAMS_ERROR,
+                    "文件大小不能超过 " + FileUtil.readableFileSize(MAX_CHAT_FILE_SIZE)
+                            + "，当前 " + FileUtil.readableFileSize(size));
         }
     }
 }

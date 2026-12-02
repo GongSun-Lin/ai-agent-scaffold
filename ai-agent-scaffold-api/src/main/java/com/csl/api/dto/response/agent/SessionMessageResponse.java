@@ -35,6 +35,9 @@ public class SessionMessageResponse {
     @Schema(description = "多媒体 MIME 类型")
     private String mimeType;
 
+    @Schema(description = "多媒体文件地址（fileData 才会有，inlineData 为空）")
+    private String fileUri;
+
     @Schema(description = "事件时间戳（epoch 毫秒）")
     private long timestamp;
 

@@ -112,10 +112,14 @@ public final class AgentStreamEventConverter {
                     // 不要把 response.response() 放进领域事件，里面可能是整段搜索结果
                 }
                 // 图片/文件
-                case MULTIMODAL -> part.inlineData()
-                        .flatMap(Blob::mimeType)
-                        .or(() -> part.fileData().flatMap(FileData::mimeType))
-                        .ifPresent(builder::mimeType);
+                case MULTIMODAL -> {
+                    part.inlineData()
+                            .flatMap(Blob::mimeType)
+                            .or(() -> part.fileData().flatMap(FileData::mimeType))
+                            .ifPresent(builder::mimeType);
+                    // fileData 携带文件引用地址，必须下发，前端才能回放/下载历史附件
+                    part.fileData().flatMap(FileData::fileUri).ifPresent(builder::fileUri);
+                }
 
                 default -> { // CODE / ERROR / DONE / EMPTY;
                 }

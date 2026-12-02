@@ -12,6 +12,7 @@ import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.chat.converter.AgentStreamEventConverter;
 import com.csl.domain.agent.service.runtime.AgentRunnerService;
 import com.csl.types.enums.common.ResponseCode;
+import com.csl.types.enums.file.FileUploadBizEnum;
 import com.csl.types.exception.AgentException;
 import com.google.adk.agents.RunConfig;
 import com.google.adk.events.Event;
@@ -26,6 +27,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -250,6 +252,9 @@ public class ChatServiceImpl implements IChatService {
             throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
         }
 
+        // 校验文件引用归属，防止客户端伪造任意 URL 或引用他人文件
+        validateChatFiles(chatCommandEntity);
+
         // 创建内容对象
         Content content = Content.builder()
                 .role(USER_ROLE)
@@ -259,6 +264,38 @@ public class ChatServiceImpl implements IChatService {
         // 获取当前会话对应的运行器并执行（会话级工作区/记忆由 AgentRunnerService 装配）
         Runner runner = agentRunnerService.getRunner(agentId, userId, sessionId);
         return runner.runAsync(userId, sessionId, content, runConfig);
+    }
+
+    /**
+     * 校验对话文件地址。
+     * <p>只允许引用当前用户通过 agent_chat 业务上传的文件：
+     * 上传路径为 /{biz}/{userId}/{yyyy/MM/dd}/{uuid}-{filename}，
+     * 通过校验 URI path 前缀，避免客户端传入任意 URL（SSRF）或引用他人文件。</p>
+     *
+     * @param chatCommandEntity
+     */
+    private void validateChatFiles(ChatCommandEntity chatCommandEntity) {
+        List<ChatCommandEntity.Content.File> files = chatCommandEntity.getFiles();
+        if (CollectionUtils.isEmpty(files)) {
+            return;
+        }
+        String requiredPathPrefix = String.format("/%s/%s/",
+                FileUploadBizEnum.AGENT_CHAT.getValue(), chatCommandEntity.getUserId());
+        for (ChatCommandEntity.Content.File file : files) {
+            String fileUri = file.getFileUri();
+            if (StringUtils.isBlank(fileUri) || StringUtils.isBlank(file.getMimeType())) {
+                throw new AgentException(ResponseCode.PARAMS_ERROR, "文件地址和 MIME 类型不能为空");
+            }
+            String path;
+            try {
+                path = URI.create(fileUri).getPath();
+            } catch (IllegalArgumentException e) {
+                throw new AgentException(ResponseCode.PARAMS_ERROR, "非法的文件地址");
+            }
+            if (path == null || !path.startsWith(requiredPathPrefix)) {
+                throw new AgentException(ResponseCode.PARAMS_ERROR, "非法的文件地址");
+            }
+        }
     }
 
     /**

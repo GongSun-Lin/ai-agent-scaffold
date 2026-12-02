@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -50,7 +51,7 @@ public class FileController {
     @Operation(tags = "FileController", summary = "文件上传", description = "上传文件到腾讯云COS，返回文件可访问地址")
     public BaseResponse<String> uploadFile(
              @RequestPart("file") @Schema(type = "string", format = "binary", description = "上传的文件") MultipartFile multipartFile,
-            UploadFileRequest uploadFileRequest) {
+            @ModelAttribute UploadFileRequest uploadFileRequest) {
         ThrowUtils.throwIf(uploadFileRequest == null, ResponseCode.PARAMS_ERROR);
 
         // 业务类型校验

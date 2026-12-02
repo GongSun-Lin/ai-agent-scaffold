@@ -44,13 +44,24 @@ public interface AgentApiConverter {
 
     /**
      * 对话请求 → 对话命令。
-     * <p>message 转为领域侧的文本内容列表，文件/内联数据暂不由该接口传递。</p>
+     * <p>message 转为领域侧的文本内容列表；文件只传引用（fileUri + mimeType），
+     * 内联数据不由该接口传递。</p>
      */
     @Mapping(target = "userId", ignore = true)
     @Mapping(target = "texts", source = "message")
-    @Mapping(target = "files", ignore = true)
+    @Mapping(target = "files", source = "files")
     @Mapping(target = "inlineDatas", ignore = true)
     ChatCommandEntity toChatCommand(ChatRequest request);
+
+    /**
+     * 对话文件 → 领域文件内容。
+     */
+    ChatCommandEntity.Content.File toContentFile(ChatRequest.FileInput fileInput);
+
+    /**
+     * 对话文件列表 → 领域文件内容列表。
+     */
+    List<ChatCommandEntity.Content.File> toContentFiles(List<ChatRequest.FileInput> fileInputs);
 
     /**
      * 单条文本消息 → 领域文本内容列表。

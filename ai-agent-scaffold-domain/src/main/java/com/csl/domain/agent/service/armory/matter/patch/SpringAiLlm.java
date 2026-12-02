@@ -457,7 +457,7 @@ public class SpringAiLlm extends BaseLlm {
             // 工具调用必须是完整响应；把此前流式累积的文本一起带上，避免前导文本丢失
             toolCallEmitted.set(true);
             Content content = toContent(assistantMessage);
-            if (aggregatedText.length() > 0) {
+            if (!aggregatedText.isEmpty()) {
                 List<Part> parts = new ArrayList<>();
                 parts.add(Part.fromText(aggregatedText.toString()));
                 content.parts().ifPresent(parts::addAll);

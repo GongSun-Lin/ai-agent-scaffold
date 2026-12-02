@@ -29,6 +29,7 @@ import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.ThrowUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -89,10 +90,11 @@ public class AgentController implements IAgentAPI {
     @Override
     @PostMapping(value = "chat")
     @Operation(summary = "对话请求", description = "对话请求接口")
-    public BaseResponse<ChatResponse> chat(@RequestBody ChatRequest chatRequest) {
+    public BaseResponse<ChatResponse> chat(@RequestBody @Valid ChatRequest chatRequest) {
         String userId = currentUserId();
-        log.info("智能体对话 agentId:{} userId:{},message:{},sessionId:{}",
-                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId());
+        log.info("智能体对话 agentId:{} userId:{},message:{},sessionId:{},fileCount:{}",
+                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId(),
+                chatRequest.getFiles() == null ? 0 : chatRequest.getFiles().size());
         ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
         chatCommand.setUserId(userId);
         List<String> contents = chatService.handleMessage(chatCommand);
@@ -105,10 +107,11 @@ public class AgentController implements IAgentAPI {
     @Override
     @PostMapping(value = "chat_stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "流式对话请求", description = "流式对话请求接口")
-    public SseEmitter chatStream(@RequestBody ChatRequest chatRequest) {
+    public SseEmitter chatStream(@RequestBody @Valid ChatRequest chatRequest) {
         String userId = currentUserId();
-        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{}",
-                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId());
+        log.info("智能体对话流 agentId:{} userId:{},message:{},sessionId:{},fileCount:{}",
+                chatRequest.getAgentId(), userId, chatRequest.getMessage(), chatRequest.getSessionId(),
+                chatRequest.getFiles() == null ? 0 : chatRequest.getFiles().size());
         SseEmitter emitter = new SseEmitter(3 * 60 * 1000L);
         ChatCommandEntity chatCommand = agentApiConverter.toChatCommand(chatRequest);
         chatCommand.setUserId(userId);

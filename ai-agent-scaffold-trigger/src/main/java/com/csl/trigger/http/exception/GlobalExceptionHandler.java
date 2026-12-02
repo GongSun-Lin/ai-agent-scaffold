@@ -15,6 +15,7 @@ import com.csl.api.response.ResultUtils;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -84,6 +85,21 @@ public class GlobalExceptionHandler {
         // 其他 JSON 解析错误（如格式错误）
         log.warn("请求体解析失败", e);
         return ResultUtils.error(ResponseCode.PARAMS_ERROR, "请求参数格式错误");
+    }
+
+    /**
+     * 捕获请求体 Bean Validation 校验失败（@Valid）。
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public BaseResponse<?> methodArgumentNotValidExceptionHandler(MethodArgumentNotValidException e) {
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        if (message.isEmpty()) {
+            message = ResponseCode.PARAMS_ERROR.getMessage();
+        }
+        log.warn("参数校验失败: {}", message);
+        return ResultUtils.error(ResponseCode.PARAMS_ERROR, message);
     }
 
     /**

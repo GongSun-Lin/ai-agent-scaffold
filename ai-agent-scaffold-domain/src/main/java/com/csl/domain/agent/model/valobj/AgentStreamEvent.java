@@ -54,6 +54,9 @@ public class AgentStreamEvent {
     /** MULTIMODAL 的 MIME 类型 */
     private String mimeType;
 
+    /** MULTIMODAL 的文件地址（fileData 才有，inlineData 为 null） */
+    private String fileUri;
+
     /** ERROR 错误码 */
     private String errorCode;
 

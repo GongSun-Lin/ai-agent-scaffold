@@ -151,6 +151,7 @@ public class MysqlAgentSessionQueryAdapter implements AgentSessionQueryPort {
                         .toolCallId(streamEvent.getToolCallId())
                         .toolArgs(streamEvent.getToolArgs())
                         .mimeType(streamEvent.getMimeType())
+                        .fileUri(streamEvent.getFileUri())
                         .timestamp(streamEvent.getTimestamp())
                         .partial(streamEvent.isPartial())
                         .turnComplete(streamEvent.isTurnComplete())

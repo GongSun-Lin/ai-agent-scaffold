@@ -26,6 +26,10 @@ public class AgentSessionMessageVO {
     private String toolCallId;
     private Map<String, Object> toolArgs;
     private String mimeType;
+    /**
+     * 多媒体文件地址（fileData 才会有，inlineData 为空）
+     */
+    private String fileUri;
     private long timestamp;
     private boolean partial;
     private boolean turnComplete;
