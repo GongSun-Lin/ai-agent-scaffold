@@ -13,6 +13,7 @@ import com.csl.domain.agent.service.armory.matter.patch.SpringAiLlm;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiTool;
 import com.csl.domain.agent.service.armory.matter.rag.RagBeforeModelCallback;
 import com.csl.domain.agent.service.armory.matter.rag.RagCallbackFactory;
+import com.csl.domain.agent.service.armory.matter.rag.RagSupplementToolFactory;
 import com.csl.domain.agent.service.armory.matter.rag.RagToolFactory;
 import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
 import com.csl.types.exception.AgentException;
@@ -60,6 +61,7 @@ public class AgentNode extends AbstractArmorySupport {
     private final IToolSkillsCreateService toolSkillsCreateService;
     private final RagToolFactory ragToolFactory;
     private final RagCallbackFactory ragCallbackFactory;
+    private final RagSupplementToolFactory ragSupplementToolFactory;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -87,11 +89,12 @@ public class AgentNode extends AbstractArmorySupport {
         AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
         validateRag(rag);
 
-        // RAG 两种模式互斥：
-        // - mode=TOOL：工具模式，检索工具由 constructToolCallbacks 加入工具列表；
-        // - mode=ALWAYS：预检索模式，不注册工具，改为在每次模型调用前注入知识库上下文。
+        // RAG 装配：
+        // - mode=TOOL：只注册检索工具，由模型决定是否调用；
+        // - mode=ALWAYS：只挂预检索回调，不注册工具；
+        // - mode=HYBRID：挂预检索回调，同时注册受控的补充检索工具。
         List<BaseTool> adkTools = constructToolCallbacks(chatModelConfig, dynamicContext, agentId);
-        RagBeforeModelCallback ragCallback = isRagAlwaysMode(rag)
+        RagBeforeModelCallback ragCallback = (isRagAlwaysMode(rag) || isRagHybridMode(rag))
                 ? ragCallbackFactory.create(rag)
                 : null;
 
@@ -194,10 +197,26 @@ public class AgentNode extends AbstractArmorySupport {
         }
 
         // 转换为 ADK BaseTool
-        return uniqueToolCallbacks.stream()
-                .map(SpringAiTool::new)
-                .map(tool -> (BaseTool) tool)
-                .toList();
+        List<BaseTool> adkTools = new ArrayList<>(uniqueToolCallbacks.size() + 1);
+        for (ToolCallback toolCallback : uniqueToolCallbacks) {
+            adkTools.add(new SpringAiTool(toolCallback));
+        }
+
+        // HYBRID 的补充检索工具直接实现 ADK BaseTool（需要 ToolContext），
+        // 不经过 SpringAiTool；工具名需要与已有工具去重。
+        AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
+        if (isRagHybridMode(rag)) {
+            BaseTool supplementTool = ragSupplementToolFactory.create(rag);
+            boolean nameConflict = adkTools.stream()
+                    .anyMatch(tool -> tool.name().equals(supplementTool.name()));
+            if (nameConflict) {
+                throw new AgentException("RAG 补充检索工具名与已有工具冲突: " + supplementTool.name());
+            }
+            adkTools.add(supplementTool);
+        }
+
+        log.info("Ai Agent 最终工具列表: {}", adkTools.stream().map(BaseTool::name).toList());
+        return adkTools;
     }
 
     /**
@@ -278,6 +297,13 @@ public class AgentNode extends AbstractArmorySupport {
      */
     private static boolean isRagAlwaysMode(AiAgentConfigTableVO.Module.ChatModel.Rag rag) {
         return rag != null && RagMode.ALWAYS == rag.getMode();
+    }
+
+    /**
+     * 混合模式：预检索 + 受控的补充检索工具。
+     */
+    private static boolean isRagHybridMode(AiAgentConfigTableVO.Module.ChatModel.Rag rag) {
+        return rag != null && RagMode.HYBRID == rag.getMode();
     }
 
     /**

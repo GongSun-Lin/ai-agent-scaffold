@@ -29,7 +29,7 @@ public class RagRetriever {
     private static final int DEFAULT_MAX_CONTENT_LENGTH = 4000;
 
     /**
-     * 执行相似度检索。
+     * 使用主配置执行相似度检索（TOOL / ALWAYS / HYBRID 的预检索）。
      *
      * @param vectorStore 向量库
      * @param rag         RAG 配置
@@ -39,22 +39,41 @@ public class RagRetriever {
     public List<Document> search(VectorStore vectorStore,
                                  AiAgentConfigTableVO.Module.ChatModel.Rag rag,
                                  String query) {
+        return search(vectorStore, rag.getVectorStoreName(), query,
+                rag.getTopK(), rag.getSimilarityThreshold());
+    }
+
+    /**
+     * 使用指定的 topK 与阈值执行相似度检索（HYBRID 的补充检索使用）。
+     *
+     * @param vectorStore        向量库
+     * @param storeName          向量库名称（仅用于日志）
+     * @param query              检索问题
+     * @param topK               返回条数，小于等于 0 时使用默认值
+     * @param similarityThreshold 相似度阈值
+     * @return 命中的文档；未命中返回空列表
+     */
+    public List<Document> search(VectorStore vectorStore,
+                                 String storeName,
+                                 String query,
+                                 int topK,
+                                 double similarityThreshold) {
         if (StringUtils.isBlank(query)) {
             return List.of();
         }
-        int topK = rag.getTopK() > 0 ? rag.getTopK() : DEFAULT_TOP_K;
+        int effectiveTopK = topK > 0 ? topK : DEFAULT_TOP_K;
         SearchRequest request = SearchRequest.builder()
                 .query(query)
-                .topK(topK)
-                .similarityThreshold(rag.getSimilarityThreshold())
+                .topK(effectiveTopK)
+                .similarityThreshold(similarityThreshold)
                 .build();
 
         List<Document> documents = vectorStore.similaritySearch(request);
         if (CollectionUtils.isEmpty(documents)) {
             return List.of();
         }
-        log.debug("RAG 检索完成: store={}, topK={}, hits={}",
-                rag.getVectorStoreName(), topK, documents.size());
+        log.debug("RAG 检索完成: store={}, topK={}, threshold={}, hits={}",
+                storeName, effectiveTopK, similarityThreshold, documents.size());
         return documents;
     }
 

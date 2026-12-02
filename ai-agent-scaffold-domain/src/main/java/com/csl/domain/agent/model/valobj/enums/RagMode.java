@@ -3,9 +3,6 @@ package com.csl.domain.agent.model.valobj.enums;
 /**
  * RAG 检索模式。
  *
- * <p>第一版只提供 {@link #NONE}、{@link #TOOL}、{@link #ALWAYS} 三种模式；
- * hybrid（预检索 + 受控补充检索）在第二版加入。</p>
- *
  * @Author 陈世流
  */
 public enum RagMode {
@@ -21,4 +18,9 @@ public enum RagMode {
      * 预检索模式：每轮用户提问前自动检索，并临时注入系统提示词
      */
     ALWAYS,
+    /**
+     * 混合模式：先预检索并注入上下文，同时注册一个受控的补充检索工具；
+     * 仅当预检索资料不足时，模型才允许调用补充工具。
+     */
+    HYBRID,
 }

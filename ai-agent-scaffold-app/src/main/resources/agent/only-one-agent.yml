@@ -17,20 +17,32 @@ ai:
               # RAG 检索增强配置：
               # - mode=none  ：不启用 RAG；
               # - mode=tool  ：注册检索工具，由模型自行决定是否检索；
-              # - mode=always：不注册工具，每一轮用户提问前自动检索并注入系统提示词。
+              # - mode=always：不注册工具，每一轮用户提问前自动检索并注入系统提示词；
+              # - mode=hybrid：先预检索并注入上下文，资料不足时模型可调用补充检索工具。
               # vector-store-name 对应 Spring 容器中的 VectorStore Bean 名称，
               # 默认 Bean 由平台级 ai.rag.* 配置创建，名称为 agentKnowledgeVectorStore。
               rag:
-                mode: tool
+                mode: hybrid
                 vector-store-name: agentKnowledgeVectorStore
+                # mode=tool 时使用的工具
                 tool-name: search_knowledge_base
                 tool-description: |
                   检索企业知识库。当用户问题涉及公司制度、产品文档、FAQ、
                   内部资料时，先调用本工具检索，再基于检索结果回答。
-                top-k: 5
+                # 预检索参数（mode=always / hybrid）
+                top-k: 3
                 # bge-m3 的余弦相似度分布：相关片段通常在 0.60~0.80，0.7 会过滤掉部分正确结果
                 similarity-threshold: 0.6
                 max-content-length: 4000
+                # 补充检索参数（仅 mode=hybrid）
+                supplement-top-k: 8
+                # 小于 0 表示复用 similarity-threshold
+                supplement-similarity-threshold: -1
+                max-supplement-calls: 1
+                supplement-tool-name: search_knowledge_base_more
+                supplement-tool-description: |
+                  补充检索工具。仅当上方 <knowledge_base> 中的资料不足以回答问题时才调用；
+                  不要重复检索已经提供过的内容。
               other-tool:
                 # 按会话隔离的工作区：./data/agent-workspaces/{agentId}/{userId}/{sessionId}
                 workspace-root: ./data/agent-workspaces

@@ -356,7 +356,8 @@ public class AiAgentConfigTableVO {
                  * <ul>
                  *     <li>{@link RagMode#NONE}：不启用 RAG；</li>
                  *     <li>{@link RagMode#TOOL}：注册检索工具，由模型自行决定是否调用；</li>
-                 *     <li>{@link RagMode#ALWAYS}：不注册工具，每轮用户提问前自动检索并注入系统提示词。</li>
+                 *     <li>{@link RagMode#ALWAYS}：不注册工具，每轮用户提问前自动检索并注入系统提示词；</li>
+                 *     <li>{@link RagMode#HYBRID}：先预检索并注入上下文，同时注册受控的补充检索工具。</li>
                  * </ul>
                  */
                 private RagMode mode = RagMode.NONE;
@@ -373,17 +374,38 @@ public class AiAgentConfigTableVO {
                  */
                 private String toolDescription = "检索知识库并返回相关片段";
                 /**
-                 * 返回条数
+                 * 返回条数（TOOL / ALWAYS / HYBRID 的预检索使用）
                  */
                 private int topK = 5;
                 /**
-                 * 相似度阈值
+                 * 相似度阈值（TOOL / ALWAYS / HYBRID 的预检索使用）
                  */
                 private double similarityThreshold = 0.7;
                 /**
                  * 返回给模型的最大字符数，防止上下文过大
                  */
                 private int maxContentLength = 4000;
+                /**
+                 * 补充检索返回条数（仅 mode=HYBRID 生效）
+                 */
+                private int supplementTopK = 8;
+                /**
+                 * 补充检索相似度阈值（仅 mode=HYBRID 生效）；小于 0 表示复用 {@link #similarityThreshold}
+                 */
+                private double supplementSimilarityThreshold = -1;
+                /**
+                 * 单次 invocation 内补充检索的最大调用次数（仅 mode=HYBRID 生效）
+                 */
+                private int maxSupplementCalls = 1;
+                /**
+                 * 补充检索工具名（仅 mode=HYBRID 生效）
+                 */
+                private String supplementToolName = "search_knowledge_base_more";
+                /**
+                 * 补充检索工具描述（仅 mode=HYBRID 生效）
+                 */
+                private String supplementToolDescription =
+                        "补充检索工具。仅当预检索提供的资料不足以回答问题时才调用；不要重复检索已经提供过的内容。";
             }
         }
 
