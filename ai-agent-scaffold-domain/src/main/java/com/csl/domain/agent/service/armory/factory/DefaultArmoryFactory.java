@@ -108,6 +108,24 @@ public class DefaultArmoryFactory {
         private boolean sessionScoped;
 
         /**
+         * 装配过程中创建、需要随会话运行时一起关闭的资源（如 TaskRepository）。
+         *
+         * <p>模板装配阶段不会创建会话级资源；按会话重建时由 RunnerNode 转移到
+         * AiAgentRegisterVO，最终由 AgentRunnerService 的 RunnerHolder 关闭。</p>
+         */
+        @Builder.Default
+        private List<AutoCloseable> closeables = new ArrayList<>();
+
+        /**
+         * 登记一个需要随运行时关闭的资源。
+         */
+        public void addCloseable(AutoCloseable closeable) {
+            if (closeable != null) {
+                this.closeables.add(closeable);
+            }
+        }
+
+        /**
          * 写入共享数据。
          *
          * @param key   数据标识(约定全局唯一,避免节点间覆盖冲突)

@@ -65,4 +65,10 @@ public class AiAgentRegisterVO {
      * Agent 级共享工具（MCP / skills），按会话重建时复用
      */
     private List<ToolCallback> sharedToolCallbacks;
+
+    /**
+     * 随会话运行时创建、需要在 Runner 淘汰/删除/关闭时释放的资源
+     * （如子代理的 TaskRepository 线程池）。
+     */
+    private List<AutoCloseable> closeables;
 }

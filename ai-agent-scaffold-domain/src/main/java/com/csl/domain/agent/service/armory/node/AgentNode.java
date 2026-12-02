@@ -25,8 +25,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springaicommunity.agent.common.task.subagent.SubagentReference;
+import org.springaicommunity.agent.common.task.subagent.SubagentType;
 import org.springaicommunity.agent.common.workspace.Workspace;
+import org.springaicommunity.agent.exec.LocalExecBackend;
 import org.springaicommunity.agent.tools.*;
+import org.springaicommunity.agent.tools.task.TaskOutputTool;
+import org.springaicommunity.agent.tools.task.TaskTool;
+import org.springaicommunity.agent.tools.task.claude.ClaudeSubagentDefinition;
+import org.springaicommunity.agent.tools.task.claude.ClaudeSubagentExecutor;
+import org.springaicommunity.agent.tools.task.claude.ClaudeSubagentResolver;
+import org.springaicommunity.agent.tools.task.repository.DefaultTaskRepository;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
@@ -38,6 +48,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -196,6 +208,20 @@ public class AgentNode extends AbstractArmorySupport {
             uniqueToolCallbacks = ToolCallListeners.wrapAll(uniqueToolCallbacks, defaultToolCallListener());
         }
 
+        // 本地子代理工具（Task / TaskOutput）：必须在转 ADK BaseTool 之前加入。
+        // 子代理工具依赖当前作用域的工具列表与 ChatModel，因此只在按会话装配时创建。
+        List<ToolCallback> subagentToolCallbacks = buildSubagentToolCallbacks(
+                otherTool, dynamicContext, uniqueToolCallbacks);
+        if (!subagentToolCallbacks.isEmpty()) {
+            if (otherTool != null && otherTool.isToolCallListeners()) {
+                subagentToolCallbacks = ToolCallListeners.wrapAll(
+                        subagentToolCallbacks, defaultToolCallListener());
+            }
+            List<ToolCallback> mergedToolCallbacks = new ArrayList<>(uniqueToolCallbacks);
+            mergedToolCallbacks.addAll(subagentToolCallbacks);
+            uniqueToolCallbacks = distinctByToolName(mergedToolCallbacks);
+        }
+
         // 转换为 ADK BaseTool
         List<BaseTool> adkTools = new ArrayList<>(uniqueToolCallbacks.size() + 1);
         for (ToolCallback toolCallback : uniqueToolCallbacks) {
@@ -329,8 +355,21 @@ public class AgentNode extends AbstractArmorySupport {
             addLocalTool(out, workspace, builder::workspace, builder::build);
         }
         if (otherTool.isShellTool()) {
-            ShellTools.Builder builder = ShellTools.builder();
-            addLocalTool(out, workspace, builder::workspace, builder::build);
+            // 模板装配阶段提醒一次即可，避免每个会话重复刷日志
+            if (!otherTool.isShellCleanEnvironment() && !dynamicContext.isSessionScoped()) {
+                log.warn("智能体[{}] 已开启 Shell 工具但未清理环境变量，子进程可能读取 JVM 中的密钥；"
+                        + "生产环境建议开启 shellCleanEnvironment", agentId);
+            }
+            // 通过 ExecBackend 装配 Shell：默认仍在宿主机执行，但开启 cleanEnvironment 后
+            // 子进程不再继承 JVM 的 DEEPSEEK_API_KEY、数据库密码等敏感环境变量。
+            LocalExecBackend.Builder backendBuilder = LocalExecBackend.builder()
+                    .workingDirectory(workspacePath)
+                    .cleanEnvironment(otherTool.isShellCleanEnvironment());
+            if (otherTool.getShellEnvironment() != null) {
+                backendBuilder.environment(otherTool.getShellEnvironment());
+            }
+            out.addAll(List.of(ToolCallbacks.from(
+                    ShellTools.builder().execBackend(backendBuilder.build()).build())));
         }
         if (otherTool.isListDirectoryTool()) {
             ListDirectoryTool.Builder builder = ListDirectoryTool.builder();
@@ -353,6 +392,97 @@ public class AgentNode extends AbstractArmorySupport {
             log.info("AutoMemory 启用，记忆目录: {}", memoriesDir);
         }
         return out;
+    }
+
+    /**
+     * 构建 Claude 风格 Task / TaskOutput 子代理工具。
+     *
+     * <p>只在按会话装配时创建：模板装配阶段的本地工具不会用于真实对话，
+     * 提前创建 TaskRepository 线程池会造成资源泄漏。</p>
+     *
+     * <p>子代理通过 Spring AI ChatClient 执行，不经过 ADK Runner，因此不会触发
+     * ADK 插件和 RAG always/hybrid 的预检索回调；RAG tool 模式的检索工具仍会
+     * 通过 availableTools 传入子代理。</p>
+     *
+     * @param otherTool      当前 Agent 的其他工具配置，可为 null
+     * @param dynamicContext 装配上下文
+     * @param availableTools 当前已装配的工具（尚未包含 Task / TaskOutput）
+     * @return Task / TaskOutput 工具；未启用或非会话级装配时返回空列表
+     */
+    private List<ToolCallback> buildSubagentToolCallbacks(
+            AiAgentConfigTableVO.Module.ChatModel.OtherTool otherTool,
+            DefaultArmoryFactory.DynamicContext dynamicContext,
+            List<ToolCallback> availableTools) {
+        if (otherTool == null || !otherTool.isSubagentTool() || !dynamicContext.isSessionScoped()) {
+            return List.of();
+        }
+        ChatModel chatModel = dynamicContext.getChatModel();
+        if (chatModel == null) {
+            log.warn("subagentTool 已开启，但当前装配上下文没有 ChatModel，跳过 Task 工具装配");
+            return List.of();
+        }
+
+        // 子代理使用同一个 ChatModel；"default" 是 ClaudeSubagentExecutor 要求的默认 provider 键。
+        Map<String, ChatClient.Builder> chatClientBuilders =
+                Map.of("default", ChatClient.builder(chatModel));
+        List<String> skillsDirectories = otherTool.getSubagentSkillsDirectories() == null
+                ? List.of() : otherTool.getSubagentSkillsDirectories();
+
+        // 子代理不能再拿到 Task / TaskOutput，避免递归调用。
+        ClaudeSubagentExecutor subagentExecutor = new ClaudeSubagentExecutor(
+                chatClientBuilders, availableTools, skillsDirectories) {
+            @Override
+            protected ChatClient.Builder doFindChatClientBuilder(ClaudeSubagentDefinition subagent) {
+                // 内置 Plan/Bash 子代理的 frontmatter 是 model: default；
+                // 直接透传会被当成真实模型名，DeepSeek 等非 Anthropic 提供商会报错。
+                String model = subagent.getModel();
+                if (StringUtils.isBlank(model) || "default".equalsIgnoreCase(model)) {
+                    return chatClientBuilders.get("default");
+                }
+                return super.doFindChatClientBuilder(subagent);
+            }
+        };
+
+        List<SubagentReference> references = new ArrayList<>();
+        if (CollectionUtils.isNotEmpty(otherTool.getSubagentDefinitions())) {
+            for (String path : otherTool.getSubagentDefinitions()) {
+                if (StringUtils.isNotBlank(path)) {
+                    references.add(new SubagentReference(path, ClaudeSubagentDefinition.KIND));
+                }
+            }
+        }
+
+        // 子代理后台任务使用独立 daemon 线程池；Runner 淘汰/删除时 shutdownNow，
+        // 避免 DefaultTaskRepository.shutdown() 的 60 秒 awaitTermination 阻塞调用线程。
+        ExecutorService taskExecutor = Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "agent-subagent-task");
+            thread.setDaemon(true);
+            return thread;
+        });
+        DefaultTaskRepository taskRepository = new DefaultTaskRepository(taskExecutor, false);
+
+        try {
+            ToolCallback taskTool = TaskTool.builder()
+                    .subagentTypes(new SubagentType(new ClaudeSubagentResolver(), subagentExecutor))
+                    .subagentReferences(references)
+                    .taskRepository(taskRepository)
+                    .build();
+            ToolCallback taskOutputTool = TaskOutputTool.builder()
+                    .taskRepository(taskRepository)
+                    .build();
+
+            dynamicContext.addCloseable(() -> {
+                taskRepository.clear();
+                taskExecutor.shutdownNow();
+            });
+            log.info("Task 子代理装配完成，自定义定义 {} 个，技能目录 {} 个",
+                    references.size(), skillsDirectories.size());
+            return List.of(taskTool, taskOutputTool);
+        } catch (RuntimeException e) {
+            taskRepository.clear();
+            taskExecutor.shutdownNow();
+            throw new AgentException("Task 子代理装配失败", e);
+        }
     }
 
     /**

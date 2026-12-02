@@ -56,6 +56,23 @@ ai:
                 grep-tool: true
                 list-directory-tool: true
                 shell-tool: true
+                # Shell 子进程默认继承 JVM 环境变量；开启后只保留 shell-environment 中显式配置的变量。
+                # 生产环境建议开启，并按目标操作系统保留 PATH/HOME/LANG 等命令执行必需变量。
+                shell-clean-environment: false
+                # 开启 cleanEnvironment 后取消下面注释，并按部署环境调整 PATH（Linux 示例）：
+                # shell-environment:
+                #   PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+                #   HOME: /tmp
+                #   LANG: C.UTF-8
+                # Claude 风格子代理：注册 Task/TaskOutput 工具，并自动提供主包内置的
+                # general-purpose / Explore / Plan / Bash 子代理。
+                subagent-tool: false
+                # 自定义子代理定义（classpath:/... 或绝对路径）；不配置则只用内置定义。
+                # subagent-definitions:
+                #   - classpath:/agent/my-researcher.md
+                # 子代理启动时预加载的 skills 目录。
+                # subagent-skills-directories:
+                #   - /agent/skills
               tool-skills-list:
                 - type: resource
                   path: /agent/skills

@@ -7,14 +7,18 @@ import com.csl.types.enums.common.ResponseCode;
 import com.csl.types.exception.AgentException;
 import com.google.adk.runner.Runner;
 import com.google.adk.sessions.GetSessionConfig;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -90,14 +94,23 @@ public class AgentRunnerService {
                             .build(),
                     dynamicContext);
 
-            RunnerHolder holder = new RunnerHolder(built.getRunner());
+            RunnerHolder holder = new RunnerHolder(built.getRunner(), built.getCloseables());
             RunnerHolder previous = runners.putIfAbsent(key, holder);
+            if (previous != null) {
+                // 并发创建时让位给已存在的运行时，关闭本次新建的线程池等资源
+                holder.close();
+                previous.touch();
+                evictIdleIfNeeded();
+                return previous.runner();
+            }
             evictIdleIfNeeded();
             log.info("按会话创建运行时: agentId={}, userId={}, sessionId={}", agentId, userId, sessionId);
-            return previous != null ? previous.runner() : holder.runner();
+            return holder.runner();
         } catch (AgentException e) {
+            closeQuietly(dynamicContext.getCloseables());
             throw e;
         } catch (Exception e) {
+            closeQuietly(dynamicContext.getCloseables());
             throw new AgentException("创建会话运行时失败: " + agentId + "/" + userId + "/" + sessionId, e);
         }
     }
@@ -122,7 +135,7 @@ public class AgentRunnerService {
 
         AiAgentRegisterVO template = defaultArmoryFactory.getAiAgentRegisterVO(agentId);
         if (template == null) {
-            runners.remove(key);
+            removeAndClose(key);
             throw new AgentException(ResponseCode.E0001);
         }
 
@@ -134,7 +147,7 @@ public class AgentRunnerService {
                 .blockingGet();
 
         if (!sessionExists) {
-            runners.remove(key);
+            removeAndClose(key);
             throw new AgentException(ResponseCode.SESSION_NOT_FOUND);
         }
         return runner;
@@ -144,7 +157,39 @@ public class AgentRunnerService {
      * 删除会话后清理运行时缓存，避免继续持有已删除会话的 Runner。
      */
     public void removeRunner(String agentId, String userId, String sessionId) {
-        runners.remove(key(agentId, userId, sessionId));
+        removeAndClose(key(agentId, userId, sessionId));
+    }
+
+    /**
+     * 应用关闭时释放所有会话运行时持有的资源（如子代理线程池）。
+     */
+    @PreDestroy
+    public void shutdown() {
+        runners.values().forEach(RunnerHolder::close);
+        runners.clear();
+    }
+
+    private void removeAndClose(String key) {
+        RunnerHolder holder = runners.remove(key);
+        if (holder != null) {
+            holder.close();
+        }
+    }
+
+    private static void closeQuietly(List<AutoCloseable> closeables) {
+        if (closeables == null) {
+            return;
+        }
+        for (AutoCloseable closeable : closeables) {
+            if (closeable == null) {
+                continue;
+            }
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                log.warn("关闭会话运行时资源失败", e);
+            }
+        }
     }
 
     private static String key(String agentId, String userId, String sessionId) {
@@ -157,22 +202,34 @@ public class AgentRunnerService {
         }
         long cutoff = System.currentTimeMillis() - IDLE_TTL_MILLIS;
         int before = runners.size();
-        runners.entrySet().removeIf(entry -> entry.getValue().lastAccess() < cutoff);
+        Iterator<Map.Entry<String, RunnerHolder>> iterator = runners.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, RunnerHolder> entry = iterator.next();
+            if (entry.getValue().lastAccess() < cutoff) {
+                entry.getValue().close();
+                iterator.remove();
+            }
+        }
         log.warn("会话运行时数量达到上限 {}，清理空闲实例 {} 个，当前 {} 个",
                 MAX_RUNNERS, before - runners.size(), runners.size());
     }
 
     /**
-     * 运行时包装：记录最后访问时间，供空闲清理使用。
+     * 运行时包装：记录最后访问时间，并持有需要随运行时关闭的资源。
      */
     private static final class RunnerHolder {
 
         private final Runner runner;
 
+        private final List<AutoCloseable> closeables;
+
+        private final AtomicBoolean closed = new AtomicBoolean(false);
+
         private final AtomicLong lastAccess = new AtomicLong(System.currentTimeMillis());
 
-        private RunnerHolder(Runner runner) {
+        private RunnerHolder(Runner runner, List<AutoCloseable> closeables) {
             this.runner = runner;
+            this.closeables = closeables == null ? List.of() : List.copyOf(closeables);
         }
 
         private Runner runner() {
@@ -185,6 +242,13 @@ public class AgentRunnerService {
 
         private long lastAccess() {
             return lastAccess.get();
+        }
+
+        private void close() {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            closeQuietly(closeables);
         }
     }
 }

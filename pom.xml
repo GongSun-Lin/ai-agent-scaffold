@@ -125,8 +125,10 @@
 
             <dependency>
                 <groupId>org.springaicommunity</groupId>
-                <artifactId>spring-ai-agent-utils</artifactId>
+                <artifactId>spring-ai-agent-utils-bom</artifactId>
                 <version>${spring-ai-agent-utils-version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <!-- ==================== 权限认证 ==================== -->

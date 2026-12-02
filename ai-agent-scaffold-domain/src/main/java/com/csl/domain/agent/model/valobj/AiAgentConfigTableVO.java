@@ -279,6 +279,14 @@ public class AiAgentConfigTableVO {
              *       单用户/本地模式也可以配置固定的 memoriesDir。</li>
              *   <li><b>toolCallListeners</b>：不是工具，而是 ToolCallback 装饰器，
              *       用于记录工具名、入参、结果、耗时和异常。</li>
+             *   <li><b>shellCleanEnvironment / shellEnvironment</b>：Shell 子进程默认继承
+             *       JVM 环境变量（可能包含 API Key、数据库密码）。开启 cleanEnvironment 后
+             *       只保留 shellEnvironment 中显式配置的变量，生产环境建议开启并补充
+             *       PATH、HOME、LANG 等命令执行必需变量。</li>
+             *   <li><b>subagentTool / subagentDefinitions / subagentSkillsDirectories</b>：
+             *       注册 Claude 风格的 Task / TaskOutput 子代理工具。开启后主包内置的
+             *       general-purpose、Explore、Plan、Bash 四个子代理会自动可用；
+             *       subagentDefinitions 可追加自定义 markdown 定义。</li>
              * </ul>
              *
              * <p><b>目录隔离：</b>配置 workspaceRoot 后，文件/搜索/Shell 工具会按
@@ -347,6 +355,47 @@ public class AiAgentConfigTableVO {
                  * 是否开启长任务进度工具（TodoWrite）
                  */
                 private boolean todoWriteTool = false;
+                /**
+                 * 是否清空 Shell 子进程从 JVM 继承的环境变量。
+                 *
+                 * <p>开启后只保留 {@link #shellEnvironment} 中显式配置的变量，
+                 * 避免模型生成的命令读取 DEEPSEEK_API_KEY、数据库密码等敏感环境变量。
+                 * 默认 false 兼容既有命令；生产环境建议设为 true，并显式配置
+                 * PATH、HOME、LANG 等命令执行必需变量。</p>
+                 */
+                private boolean shellCleanEnvironment = false;
+                /**
+                 * Shell 子进程显式环境变量。
+                 *
+                 * <p>仅在 {@link #shellCleanEnvironment} 为 true 时用于保留 PATH、HOME 等
+                 * 命令执行必需变量；为 false 时这些变量会追加到继承的环境变量上。</p>
+                 */
+                private Map<String, String> shellEnvironment;
+                /**
+                 * 是否注册 Claude 风格 Task / TaskOutput 子代理工具。
+                 *
+                 * <p>开启后主包内置的 general-purpose、Explore、Plan、Bash 四个子代理
+                 * 会自动可用；子代理通过 Spring AI ChatClient 执行，不经过 ADK Runner，
+                 * 因此不会触发 ADK 插件和 RAG always/hybrid 的预检索回调。</p>
+                 */
+                private boolean subagentTool = false;
+                /**
+                 * 自定义子代理定义文件（classpath:/... 或绝对路径）。
+                 *
+                 * <p>格式与 Claude Code 的 subagent markdown 一致（YAML frontmatter +
+                 * 正文），为空时只使用主包内置的四个子代理定义。</p>
+                 *
+                 * <p>注意：非 Anthropic provider（如 DeepSeek）下 frontmatter 的 model
+                 * 建议留空，不要使用 opus / haiku / sonnet 等 Anthropic 模型别名。</p>
+                 */
+                private List<String> subagentDefinitions;
+                /**
+                 * 子代理启动时预加载的 skills 目录。
+                 *
+                 * <p>子代理 frontmatter 中 skills 指定的技能会把完整技能内容注入
+                 * 子代理的系统提示词；不配置则不预加载任何技能。</p>
+                 */
+                private List<String> subagentSkillsDirectories;
             }
 
             @Data

@@ -76,6 +76,8 @@ public class RunnerNode extends AbstractArmorySupport {
                 .chatModel(dynamicContext.getChatModel())
                 .openAiClient(dynamicContext.getOpenAiClient())
                 .sharedToolCallbacks(dynamicContext.getSharedToolCallbacks())
+                // 会话级运行时创建的线程池等资源，交给 AgentRunnerService 统一关闭
+                .closeables(dynamicContext.getCloseables())
                 .build();
 
         // 只有 Agent 级模板才注册为全局 Bean；按会话重建的运行时不覆盖模板

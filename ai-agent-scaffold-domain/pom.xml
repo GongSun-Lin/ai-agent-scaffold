@@ -30,6 +30,12 @@
             </exclusions>
         </dependency>
 
+        <!-- 子代理 ClaudeSubagentExecutor 需要 Spring AI ChatClient（agent-utils 中为 provided） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-vector-store</artifactId>
@@ -67,6 +73,18 @@
         <dependency>
             <groupId>org.springaicommunity</groupId>
             <artifactId>spring-ai-agent-utils</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springaicommunity</groupId>
+            <artifactId>spring-ai-agent-utils-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springaicommunity</groupId>
+            <artifactId>spring-ai-agent-utils-a2a</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springaicommunity</groupId>
+            <artifactId>spring-ai-agent-utils-docker-cli</artifactId>
         </dependency>
         <!-- 领域层补丁类使用 Jackson 2 ObjectMapper；Spring AI 2.x 已切换到 Jackson 3，这里显式声明 -->
         <dependency>
