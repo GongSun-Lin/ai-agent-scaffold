@@ -147,6 +147,28 @@ mybatis-plus:
 adk:
   session:
     store: ${ADK_SESSION_STORE:mysql}
+# RAG 平台级配置：只有 ai.rag.enable=true 时才会创建 agentKnowledgeVectorStore Bean。
+# 智能体 YAML 中的 rag.mode / rag.vector-store-name 负责选择检索模式并引用该 Bean。
+ai:
+  rag:
+    enable: ${RAG_ENABLE:true}
+    embedding:
+      # 必须使用支持 embeddings 的 OpenAI 兼容服务；DeepSeek 不提供 /v1/embeddings
+      base-url: ${application.ai.embedding.base-url:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${application.ai.embedding.api-key:}
+      model: ${application.ai.embedding.model:text-embedding-v4}
+      dimensions: ${application.ai.embedding.dimensions:1024}
+    pgvector:
+      url: ${application.postgresql.url:jdbc:postgresql://localhost:5432/ai_agent_rag}
+      username: ${application.postgresql.username:postgres}
+      password: ${application.postgresql.password:postgres}
+      table-name: ${application.postgresql.table-name:ai_agent_knowledge}
+      schema-name: ${application.postgresql.schema-name:public}
+      distance-type: ${application.postgresql.distance-type:COSINE_DISTANCE}
+      # 首次启动自动创建 vector 扩展和向量表；生产环境建议由 DBA 预先初始化
+      initialize-schema: ${application.postgresql.initialize-schema:true}
+      max-document-batch-size: 10000
+      query-timeout: 3
 # todo 对象存储
 cos:
   client:

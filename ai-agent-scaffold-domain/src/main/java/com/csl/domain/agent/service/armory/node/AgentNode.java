@@ -3,6 +3,7 @@ package com.csl.domain.agent.service.armory.node;
 import com.csl.domain.agent.model.entity.ArmoryCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentConfigTableVO;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.model.valobj.enums.RagMode;
 import com.csl.domain.agent.service.armory.AbstractArmorySupport;
 import com.csl.domain.agent.service.armory.factory.DefaultArmoryFactory;
 import com.csl.domain.agent.service.armory.matter.mcp.client.IToolMcpCreateService;
@@ -10,6 +11,9 @@ import com.csl.domain.agent.service.armory.matter.mcp.client.factory.DefaultMcpC
 import com.csl.domain.agent.service.armory.matter.patch.IgnoredParameterToolCallback;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiLlm;
 import com.csl.domain.agent.service.armory.matter.patch.SpringAiTool;
+import com.csl.domain.agent.service.armory.matter.rag.RagBeforeModelCallback;
+import com.csl.domain.agent.service.armory.matter.rag.RagCallbackFactory;
+import com.csl.domain.agent.service.armory.matter.rag.RagToolFactory;
 import com.csl.domain.agent.service.armory.matter.skill.IToolSkillsCreateService;
 import com.csl.types.exception.AgentException;
 import com.csl.wrench3.design.framework.tree.Context;
@@ -54,6 +58,8 @@ public class AgentNode extends AbstractArmorySupport {
     private final AgentWorkflowNode agentWorkflowNode;
     private final DefaultMcpClientFactory defaultMcpClientFactory;
     private final IToolSkillsCreateService toolSkillsCreateService;
+    private final RagToolFactory ragToolFactory;
+    private final RagCallbackFactory ragCallbackFactory;
 
     /**
      * 业务流程受理(模板方法,子类必实现)。
@@ -78,7 +84,16 @@ public class AgentNode extends AbstractArmorySupport {
 
         // 按配置构建工具（共享 MCP/skills + 当前作用域的本地工具），并适配成 ADK BaseTool
         AiAgentConfigTableVO.Module.ChatModel chatModelConfig = aiAgentConfigTableVO.getModule().getChatModel();
+        AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
+        validateRag(rag);
+
+        // RAG 两种模式互斥：
+        // - mode=TOOL：工具模式，检索工具由 constructToolCallbacks 加入工具列表；
+        // - mode=ALWAYS：预检索模式，不注册工具，改为在每次模型调用前注入知识库上下文。
         List<BaseTool> adkTools = constructToolCallbacks(chatModelConfig, dynamicContext, agentId);
+        RagBeforeModelCallback ragCallback = isRagAlwaysMode(rag)
+                ? ragCallbackFactory.create(rag)
+                : null;
 
         // AutoMemory 需要配套系统提示词，明确记忆文件的读写约定；
         // 提示词里的 {MEMORIES_ROOT_DIERCTORY} 必须替换，否则会被 ADK 当成会话状态变量解析而报错
@@ -105,6 +120,11 @@ public class AgentNode extends AbstractArmorySupport {
 
             // 工具注册到 LlmAgent，由 ADK 执行，可触发工具回调
             agentBuilder.model(new SpringAiLlm(chatModel)).tools(adkTools);
+
+            // RAG 预检索模式：不注册检索工具，每次模型调用前把检索结果临时追加到系统提示词
+            if (ragCallback != null) {
+                agentBuilder.beforeModelCallbackSync(ragCallback);
+            }
 
             dynamicContext.getAgentGroups().put(agentConfig.getName(), agentBuilder.build());
         }
@@ -152,6 +172,7 @@ public class AgentNode extends AbstractArmorySupport {
             shared = new ArrayList<>();
             collectMcpToolCallbacks(shared, chatModelConfig.getToolMcpList());
             collectSkillToolCallbacks(shared, chatModelConfig.getToolSkillsList());
+            collectRagToolCallbacks(shared, chatModelConfig);
             dynamicContext.setSharedToolCallbacks(new ArrayList<>(shared));
         }
         List<ToolCallback> toolCallbackList = new ArrayList<>(shared);
@@ -215,6 +236,48 @@ public class AgentNode extends AbstractArmorySupport {
         for (AiAgentConfigTableVO.Module.ChatModel.ToolSkills toolSkills : toolSkillsList) {
             out.addAll(List.of(toolSkillsCreateService.buildToolCallbacks(toolSkills)));
         }
+    }
+
+    /**
+     * 收集 RAG 检索工具。
+     *
+     * <p>只有工具模式（{@code mode=TOOL}）才注册工具；
+     * 预检索模式（{@code mode=ALWAYS}）不注册，由 {@link RagBeforeModelCallback}
+     * 在模型调用前注入上下文。</p>
+     */
+    private void collectRagToolCallbacks(List<ToolCallback> out,
+                                         AiAgentConfigTableVO.Module.ChatModel chatModelConfig) {
+        AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
+        if (!isRagToolMode(rag)) {
+            return;
+        }
+        out.add(ragToolFactory.create(rag));
+    }
+
+    /**
+     * 校验 RAG 配置。
+     */
+    private static void validateRag(AiAgentConfigTableVO.Module.ChatModel.Rag rag) {
+        if (rag == null || rag.getMode() == null || RagMode.NONE == rag.getMode()) {
+            return;
+        }
+        if (StringUtils.isBlank(rag.getVectorStoreName())) {
+            throw new AgentException("RAG 已启用，但 chat-model.rag.vector-store-name 未配置");
+        }
+    }
+
+    /**
+     * 工具模式：注册检索工具，由模型自行决定是否调用。
+     */
+    private static boolean isRagToolMode(AiAgentConfigTableVO.Module.ChatModel.Rag rag) {
+        return rag != null && RagMode.TOOL == rag.getMode();
+    }
+
+    /**
+     * 预检索模式：每轮用户提问前自动检索并注入系统提示词。
+     */
+    private static boolean isRagAlwaysMode(AiAgentConfigTableVO.Module.ChatModel.Rag rag) {
+        return rag != null && RagMode.ALWAYS == rag.getMode();
     }
 
     /**

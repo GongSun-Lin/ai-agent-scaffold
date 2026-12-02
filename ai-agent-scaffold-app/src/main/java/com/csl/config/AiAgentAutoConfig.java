@@ -1,6 +1,7 @@
 package com.csl.config;
 
 import com.csl.domain.agent.model.valobj.properties.AiAgentAutoConfigProperties;
+import com.csl.domain.agent.model.valobj.properties.RagProperties;
 import com.csl.domain.agent.service.IArmoryService;
 import com.csl.types.exception.BusinessException;
 import com.csl.types.utils.GsonUtils;
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Component
 @Slf4j
-@EnableConfigurationProperties(AiAgentAutoConfigProperties.class)
+@EnableConfigurationProperties({AiAgentAutoConfigProperties.class, RagProperties.class})
 @RequiredArgsConstructor
 public class AiAgentAutoConfig implements ApplicationListener<ApplicationReadyEvent> {
     private final AiAgentAutoConfigProperties properties;

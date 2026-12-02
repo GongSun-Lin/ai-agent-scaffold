@@ -1,6 +1,7 @@
 package com.csl.domain.agent.model.valobj;
 
 import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
+import com.csl.domain.agent.model.valobj.enums.RagMode;
 import com.csl.domain.agent.model.valobj.enums.ToolSkillsType;
 import lombok.Data;
 
@@ -121,6 +122,11 @@ public class AiAgentConfigTableVO {
              * 其他工具配置
              */
             private OtherTool otherTool;
+
+            /**
+             * Rag 配置
+             */
+            private Rag rag;
 
             /**
              * 工具MCP配置
@@ -341,6 +347,43 @@ public class AiAgentConfigTableVO {
                  * 是否开启长任务进度工具（TodoWrite）
                  */
                 private boolean todoWriteTool = false;
+            }
+
+            @Data
+            public static class Rag {
+                /**
+                 * 检索模式：
+                 * <ul>
+                 *     <li>{@link RagMode#NONE}：不启用 RAG；</li>
+                 *     <li>{@link RagMode#TOOL}：注册检索工具，由模型自行决定是否调用；</li>
+                 *     <li>{@link RagMode#ALWAYS}：不注册工具，每轮用户提问前自动检索并注入系统提示词。</li>
+                 * </ul>
+                 */
+                private RagMode mode = RagMode.NONE;
+                /**
+                 * 向量库 Bean 名称（Spring 容器中的 VectorStore Bean）
+                 */
+                private String vectorStoreName;
+                /**
+                 * 暴露给模型的工具名（仅 mode=TOOL 时生效）
+                 */
+                private String toolName = "search_knowledge_base";
+                /**
+                 * 工具描述，直接影响模型是否调用（仅 mode=TOOL 时生效）
+                 */
+                private String toolDescription = "检索知识库并返回相关片段";
+                /**
+                 * 返回条数
+                 */
+                private int topK = 5;
+                /**
+                 * 相似度阈值
+                 */
+                private double similarityThreshold = 0.7;
+                /**
+                 * 返回给模型的最大字符数，防止上下文过大
+                 */
+                private int maxContentLength = 4000;
             }
         }
 
