@@ -244,7 +244,6 @@ public class AiAgentConfigTableVO {
                      */
                     private String name;
                 }
-
             }
 
             /**
@@ -479,6 +478,18 @@ public class AiAgentConfigTableVO {
              * 输出键
              */
             private String outputKey;
+            /**
+             * 当前智能体不使用的工具名列表（如 baidu_search、Bash、Write）。
+             *
+             * <p>工具仍由 {@link ChatModel} 统一定义和建连，这里只按工具名做选择：
+             * 配置后该工具不会注册到当前智能体，也不会传递给它的 Task 子代理；
+             * 未配置或配置为空表示不限制。工具名以装配日志中的
+             * “智能体[xxx] 最终工具列表”为准。</p>
+             *
+             * <p>注意：该配置只控制暴露给模型的工具，不会关闭 RAG 的预检索回调
+             * （mode=ALWAYS/HYBRID 仍会在模型调用前检索并注入上下文）。</p>
+             */
+            private List<String> disabledTools;
         }
 
         /**

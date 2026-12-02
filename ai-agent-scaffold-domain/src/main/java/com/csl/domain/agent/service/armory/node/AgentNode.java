@@ -105,7 +105,6 @@ public class AgentNode extends AbstractArmorySupport {
         // - mode=TOOL：只注册检索工具，由模型决定是否调用；
         // - mode=ALWAYS：只挂预检索回调，不注册工具；
         // - mode=HYBRID：挂预检索回调，同时注册受控的补充检索工具。
-        List<BaseTool> adkTools = constructToolCallbacks(chatModelConfig, dynamicContext, agentId);
         RagBeforeModelCallback ragCallback = (isRagAlwaysMode(rag) || isRagHybridMode(rag))
                 ? ragCallbackFactory.create(rag)
                 : null;
@@ -123,6 +122,11 @@ public class AgentNode extends AbstractArmorySupport {
             if (StringUtils.isNotBlank(memoryPrompt)) {
                 instruction = instruction + "\n\n" + memoryPrompt;
             }
+
+            // 每个子智能体独立构建工具列表：公共 MCP/skills 连接复用，本地工具按作用域重建，
+            // 再按当前智能体的 disabled-tools 剔除不需要的工具。
+            List<BaseTool> adkTools = constructToolCallbacks(chatModelConfig, dynamicContext, agentId,
+                    agentConfig.getName(), agentConfig.getDisabledTools());
 
             LlmAgent.Builder agentBuilder = LlmAgent.builder()
                     .name(agentConfig.getName())
@@ -181,6 +185,26 @@ public class AgentNode extends AbstractArmorySupport {
     public List<BaseTool> constructToolCallbacks(AiAgentConfigTableVO.Module.ChatModel chatModelConfig,
                                                  DefaultArmoryFactory.DynamicContext dynamicContext,
                                                  String agentId) throws Exception {
+        return constructToolCallbacks(chatModelConfig, dynamicContext, agentId, null, null);
+    }
+
+    /**
+     * 按配置构建全部工具，并按当前智能体的 disabled-tools 过滤。
+     *
+     * @param agentName     子智能体名称，仅用于日志与告警
+     * @param disabledTools 当前智能体禁用的工具名；null/空表示不限制
+     */
+    public List<BaseTool> constructToolCallbacks(AiAgentConfigTableVO.Module.ChatModel chatModelConfig,
+                                                 DefaultArmoryFactory.DynamicContext dynamicContext,
+                                                 String agentId,
+                                                 String agentName,
+                                                 List<String> disabledTools) throws Exception {
+        String displayName = StringUtils.defaultIfBlank(agentName,
+                StringUtils.defaultIfBlank(agentId, "unknown"));
+        Set<String> disabledToolNames = normalizeToolNames(disabledTools);
+        // 记录真正命中的禁用项；未命中的通常是工具名拼写错误，装配结束后统一告警
+        Set<String> matchedDisabledToolNames = new HashSet<>();
+
         // 1. Agent 级共享工具：MCP + skills（按会话重建时复用，避免重复建连）
         List<ToolCallback> shared = dynamicContext.getSharedToolCallbacks();
         if (shared == null) {
@@ -198,6 +222,11 @@ public class AgentNode extends AbstractArmorySupport {
             toolCallbackList.addAll(buildLocalToolCallbacks(otherTool, dynamicContext, agentId));
         }
 
+        // 3. 按当前智能体的 disabled-tools 剔除。必须在去重和 Task 子代理装配之前，
+        // 否则被禁用的工具仍会通过 Task 子代理的 availableTools 暴露给模型。
+        toolCallbackList = filterDisabledToolCallbacks(toolCallbackList, disabledToolNames,
+                displayName, matchedDisabledToolNames);
+
         // OpenAI 兼容接口要求 function name 唯一；MCP / skills / 本地工具可能返回同名定义，
         // 这里按名称去重（保留第一个），否则请求会报 400: Tool names must be unique。
         List<ToolCallback> uniqueToolCallbacks = distinctByToolName(toolCallbackList);
@@ -213,6 +242,9 @@ public class AgentNode extends AbstractArmorySupport {
         List<ToolCallback> subagentToolCallbacks = buildSubagentToolCallbacks(
                 otherTool, dynamicContext, uniqueToolCallbacks);
         if (!subagentToolCallbacks.isEmpty()) {
+            // Task 工具本身也可能被当前智能体禁用
+            subagentToolCallbacks = filterDisabledToolCallbacks(subagentToolCallbacks, disabledToolNames,
+                    displayName, matchedDisabledToolNames);
             if (otherTool != null && otherTool.isToolCallListeners()) {
                 subagentToolCallbacks = ToolCallListeners.wrapAll(
                         subagentToolCallbacks, defaultToolCallListener());
@@ -233,15 +265,29 @@ public class AgentNode extends AbstractArmorySupport {
         AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
         if (isRagHybridMode(rag)) {
             BaseTool supplementTool = ragSupplementToolFactory.create(rag);
-            boolean nameConflict = adkTools.stream()
-                    .anyMatch(tool -> tool.name().equals(supplementTool.name()));
-            if (nameConflict) {
-                throw new AgentException("RAG 补充检索工具名与已有工具冲突: " + supplementTool.name());
+            if (disabledToolNames.contains(supplementTool.name())) {
+                matchedDisabledToolNames.add(supplementTool.name());
+                log.info("智能体[{}] 禁用工具 [{}]", displayName, supplementTool.name());
+            } else {
+                boolean nameConflict = adkTools.stream()
+                        .anyMatch(tool -> tool.name().equals(supplementTool.name()));
+                if (nameConflict) {
+                    throw new AgentException("RAG 补充检索工具名与已有工具冲突: " + supplementTool.name());
+                }
+                adkTools.add(supplementTool);
             }
-            adkTools.add(supplementTool);
         }
 
-        log.info("Ai Agent 最终工具列表: {}", adkTools.stream().map(BaseTool::name).toList());
+        // 配置了但未命中的工具名通常是拼写错误，提示出来避免“以为禁用了其实没生效”
+        for (String disabledToolName : disabledToolNames) {
+            if (!matchedDisabledToolNames.contains(disabledToolName)) {
+                log.warn("智能体[{}] disabled-tools 中的工具 [{}] 未匹配任何已装配工具，请检查工具名（当前工具列表: {}）",
+                        displayName, disabledToolName, adkTools.stream().map(BaseTool::name).toList());
+            }
+        }
+
+        log.info("智能体[{}] 最终工具列表: {}", displayName,
+                adkTools.stream().map(BaseTool::name).toList());
         return adkTools;
     }
 
@@ -558,6 +604,45 @@ public class AgentNode extends AbstractArmorySupport {
             workspaceConfigurer.accept(workspace);
         }
         out.addAll(List.of(ToolCallbacks.from(toolSupplier.get())));
+    }
+
+    /**
+     * 规范化智能体的 disabled-tools：去空白、忽略空串。
+     */
+    private static Set<String> normalizeToolNames(List<String> toolNames) {
+        if (CollectionUtils.isEmpty(toolNames)) {
+            return Set.of();
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String toolName : toolNames) {
+            if (StringUtils.isNotBlank(toolName)) {
+                normalized.add(toolName.trim());
+            }
+        }
+        return normalized;
+    }
+
+    /**
+     * 按当前智能体的 disabled-tools 剔除工具，并记录真正命中的工具名。
+     */
+    private List<ToolCallback> filterDisabledToolCallbacks(List<ToolCallback> toolCallbacks,
+                                                           Set<String> disabledToolNames,
+                                                           String agentName,
+                                                           Set<String> matchedDisabledToolNames) {
+        if (disabledToolNames.isEmpty()) {
+            return toolCallbacks;
+        }
+        List<ToolCallback> filtered = new ArrayList<>(toolCallbacks.size());
+        for (ToolCallback toolCallback : toolCallbacks) {
+            String toolName = toolCallback.getToolDefinition().name();
+            if (disabledToolNames.contains(toolName)) {
+                matchedDisabledToolNames.add(toolName);
+                log.info("智能体[{}] 禁用工具 [{}]", agentName, toolName);
+                continue;
+            }
+            filtered.add(toolCallback);
+        }
+        return filtered;
     }
 
     /**
