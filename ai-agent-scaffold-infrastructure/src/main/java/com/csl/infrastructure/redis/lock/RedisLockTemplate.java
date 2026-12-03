@@ -44,6 +44,7 @@ public class RedisLockTemplate implements DistributedLockPort {
     /**
      * 便捷入口（有返回值）：使用与 {@code @RedisLock} 一致的默认参数。
      */
+    @Override
     public <T> T execute(String baseKey, Long userId, Supplier<T> action) {
         // userId 非空即视为按用户加锁，与注解的 perUser 语义保持一致
         return unwrap(() -> execute(baseKey, userId, LockOptions.withUser(userId != null), action::get));
@@ -54,6 +55,7 @@ public class RedisLockTemplate implements DistributedLockPort {
      * <p>刻意不重载成 {@code execute}：{@code () -> list.add(x)} 这类表达式 lambda 同时兼容
      * {@link Runnable} 与 {@link Supplier}，同名重载会让这类调用点编译歧义。</p>
      */
+    @Override
     public void run(String baseKey, Long userId, Runnable action) {
         execute(baseKey, userId, () -> {
             action.run();
@@ -64,6 +66,7 @@ public class RedisLockTemplate implements DistributedLockPort {
     /**
      * 便捷入口（无返回值）：完整参数。
      */
+    @Override
     public void run(String baseKey, Long userId, LockOptions options, Runnable action) throws Throwable {
         execute(baseKey, userId, options, () -> {
             action.run();
@@ -95,6 +98,7 @@ public class RedisLockTemplate implements DistributedLockPort {
     /**
      * 联锁便捷入口（有返回值）：使用默认参数。
      */
+    @Override
     public <T> T executeMulti(Collection<String> baseKeys, Long userId, Supplier<T> action) {
         // userId 非空即视为按用户加锁，与注解的 perUser 语义保持一致
         return unwrap(() -> executeMulti(baseKeys, userId, LockOptions.withUser(userId != null), action::get));
@@ -103,6 +107,7 @@ public class RedisLockTemplate implements DistributedLockPort {
     /**
      * 联锁便捷入口（无返回值）。
      */
+    @Override
     public void runMulti(Collection<String> baseKeys, Long userId, Runnable action) {
         executeMulti(baseKeys, userId, () -> {
             action.run();
