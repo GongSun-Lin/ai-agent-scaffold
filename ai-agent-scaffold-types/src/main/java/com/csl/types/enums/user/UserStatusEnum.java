@@ -20,6 +20,6 @@ public enum UserStatusEnum implements BaseEnum<Integer> {
     @JsonValue // 返回json时使用
     @EnumValue
     private final Integer value;
-    private final String text;
+    private final String label;
 
 }

@@ -35,9 +35,9 @@ public class StringToBaseEnumConverterFactory implements ConverterFactory<String
             for (T e : enumClass.getEnumConstants()) {
                 Object value = e.getValue();
                 String valueStr = value == null ? null : String.valueOf(value);
-                String text = e.getText();
+                String label = e.getLabel();
                 String name = ((Enum<?>) e).name();
-                if (source.equals(valueStr) || source.equals(text) || source.equals(name)) {
+                if (source.equals(valueStr) || source.equals(label) || source.equals(name)) {
                     return e;
                 }
             }

@@ -65,10 +65,10 @@ public class BaseEnumDeserializer<T> extends JsonDeserializer<BaseEnum<T>> imple
                 continue;
             }
             Object value = e.getValue();
-            String text = e.getText();
+            String label = e.getLabel();
             String name = ((Enum<?>) e).name();
             value = value == null ? null : String.valueOf(value);
-            if (input.equals(value) || input.equals(text) || input.equals(name)) {
+            if (input.equals(value) || input.equals(label) || input.equals(name)) {
                 @SuppressWarnings("unchecked")
                 BaseEnum<T> matchedEnum = (BaseEnum<T>) e;
                 return matchedEnum;

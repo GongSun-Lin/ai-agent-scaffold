@@ -23,6 +23,6 @@ public enum UserRoleEnum implements BaseEnum<Integer> {
     @EnumValue
     private final Integer value;
     @JsonValue // 返回json时使用
-    private final String text;
+    private final String label;
 
 }

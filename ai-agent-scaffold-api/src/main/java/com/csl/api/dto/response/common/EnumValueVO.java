@@ -20,10 +20,10 @@ public class EnumValueVO {
     private String name;
 
     /**
-     * 枚举项文本
+     * 枚举项标签
      */
-    @Schema(description = "枚举项文本")
-    private String text;
+    @Schema(description = "枚举项标签")
+    private String label;
 
     /**
      * 枚举项值（Integer 或 String）

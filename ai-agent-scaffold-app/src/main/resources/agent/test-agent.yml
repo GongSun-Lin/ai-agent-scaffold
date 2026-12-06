@@ -14,7 +14,6 @@ ai:
               api-key: ${DEEPSEEK_API_KEY}
             chat-model:
               model-name: deepseek-flash
-              tool-execution-mode: spring_ai
               tool-mcp-list:
                 - ignored-parameters:
                     - model

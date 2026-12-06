@@ -82,7 +82,7 @@ public class EnumCatalog {
             BaseEnum<?> baseEnum = (BaseEnum<?>) enumConstant;
             EnumValueVO enumValueVO = new EnumValueVO();
             enumValueVO.setName(((Enum<?>) enumConstant).name())
-                    .setText(baseEnum.getText())
+                    .setLabel(baseEnum.getLabel())
                     .setValue(baseEnum.getValue());
             enumValueList.add(enumValueVO);
         }

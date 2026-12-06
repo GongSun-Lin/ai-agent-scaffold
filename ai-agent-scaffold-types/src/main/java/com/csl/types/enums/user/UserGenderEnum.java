@@ -18,7 +18,7 @@ public enum UserGenderEnum implements BaseEnum<Integer> {
     UNKNOWN("未知", 2);
 
     @JsonValue // 返回json时使用
-    private final String text;
+    private final String label;
     @EnumValue
     private final Integer value;
 }

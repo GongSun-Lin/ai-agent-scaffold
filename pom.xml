@@ -244,6 +244,23 @@
     <!-- 编译期注解处理器配置对所有模块生效；打包插件只在 web 模块启用 -->
     <build>
         <plugins>
+            <!-- maven 脚手架 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-archetype-plugin</artifactId>
+                <version>3.2.0</version>
+                <configuration>
+                    <outputDirectory>${project.build.directory}/ai-agent-scaffold-archetype</outputDirectory>
+                    <!-- 生成脚手架时把 json 视为需要 Velocity 过滤的文件（spel-extension.json 里要替换 ${package}）。
+                         注意：该参数名是插件上游的拼写（Extentions），且一旦显式设置就不会再追加默认值，
+                         所以必须把默认扩展名全部列出，否则 .java/.xml 等会变成不过滤。
+                         yml 不在此列表中，保持不过滤，避免 Spring 的 ${...} 占位符被 Velocity 处理。 -->
+                    <archetypeFilteredExtentions>
+                        java,xml,txt,groovy,cs,mdo,aj,jsp,gsp,vm,html,xhtml,properties,.classpath,.project,json
+                    </archetypeFilteredExtentions>
+                </configuration>
+            </plugin>
+
             <!-- 注解处理器顺序：lombok -> lombok-mapstruct-binding -> mapstruct-processor
                  缺少 binding 时 MapStruct 先于 Lombok 执行，会看不到 @Data 生成的 getter/setter -->
             <plugin>
@@ -273,6 +290,12 @@
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>versions-maven-plugin</artifactId>
+                <version>2.7</version>
             </plugin>
         </plugins>
     </build>

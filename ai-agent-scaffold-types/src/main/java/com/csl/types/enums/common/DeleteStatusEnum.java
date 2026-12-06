@@ -16,7 +16,7 @@ public enum DeleteStatusEnum implements BaseEnum<Integer> {
     NOT_DELETE("未删除", 0),
     DELETE("删除", 1);
 
-    private final String text;
+    private final String label;
     @JsonValue // 返回json时使用
     @EnumValue
     private final Integer value;
