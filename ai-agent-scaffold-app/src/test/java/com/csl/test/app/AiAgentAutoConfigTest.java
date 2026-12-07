@@ -63,7 +63,7 @@ public class AiAgentAutoConfigTest {
         Session session = runner.sessionService()
                 .createSession(appName, "csl123")
                 .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("请你计算一下4 - 2 等于多少？"));
+        Content userMsg = Content.fromParts(Part.fromText("你有哪些计算工具？"));
 
         Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
 

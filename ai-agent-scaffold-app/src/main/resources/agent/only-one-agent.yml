@@ -14,6 +14,10 @@ ai:
               api-key: ${DEEPSEEK_API_KEY}
             chat-model:
               model-name: deepseek-flash
+              # 思考强度：disabled / low / medium / high / max
+              # 不配置时使用服务端默认（DeepSeek 默认开启思考、强度 high）；
+              # disabled 通过 thinking.type=disabled 关闭思考，此时不发送 reasoning_effort。
+              thinking-level: low
               # RAG 检索增强配置：
               # - mode=none  ：不启用 RAG；
               # - mode=tool  ：注册检索工具，由模型自行决定是否检索；

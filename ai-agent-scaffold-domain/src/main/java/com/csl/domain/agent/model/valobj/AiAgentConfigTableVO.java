@@ -2,6 +2,7 @@ package com.csl.domain.agent.model.valobj;
 
 import com.csl.domain.agent.model.valobj.enums.McpApiKeyLocation;
 import com.csl.domain.agent.model.valobj.enums.RagMode;
+import com.csl.domain.agent.model.valobj.enums.ThinkingLevel;
 import com.csl.domain.agent.model.valobj.enums.ToolSkillsType;
 import lombok.Data;
 
@@ -107,6 +108,15 @@ public class AiAgentConfigTableVO {
              * 模型名称
              */
             private String modelName;
+
+            /**
+             * 思考强度等级。
+             *
+             * <p>不配置时使用服务端默认（DeepSeek 默认开启思考，强度 high）；
+             * 配置为 disabled 时关闭思考，此时不会发送 reasoning_effort，
+             * 而是通过 thinking.type=disabled 下发。</p>
+             */
+            private ThinkingLevel thinkingLevel = ThinkingLevel.HIGH;
 
             /**
              * 工具 MCP 配置列表
