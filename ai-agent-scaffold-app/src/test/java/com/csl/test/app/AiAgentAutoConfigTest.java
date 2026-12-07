@@ -1,6 +1,8 @@
 package com.csl.test.app;
 
+import com.csl.domain.agent.model.entity.ChatCommandEntity;
 import com.csl.domain.agent.model.valobj.AiAgentRegisterVO;
+import com.csl.domain.agent.service.IChatService;
 import com.csl.types.utils.GsonUtils;
 import com.google.adk.events.Event;
 import com.google.adk.runner.Runner;
@@ -29,6 +31,8 @@ public class AiAgentAutoConfigTest {
 
     @Resource
     private ApplicationContext applicationContext;
+    @Resource
+    private IChatService chatService;
 
     @Test
     public void test_agent() throws InterruptedException {
@@ -55,22 +59,25 @@ public class AiAgentAutoConfigTest {
 
     @Test
     public void test_agent03() throws InterruptedException {
-        AiAgentRegisterVO aiAgentRegisterVO = applicationContext.getBean("100003", AiAgentRegisterVO.class);
+//        AiAgentRegisterVO aiAgentRegisterVO = applicationContext.getBean("100003", AiAgentRegisterVO.class);
 
-        String appName = aiAgentRegisterVO.getAppName();
-        Runner runner = aiAgentRegisterVO.getRunner();
+//        String appName = aiAgentRegisterVO.getAppName();
+//        Runner runner = aiAgentRegisterVO.getRunner();
 
-        Session session = runner.sessionService()
-                .createSession(appName, "csl123")
-                .blockingGet();
-        Content userMsg = Content.fromParts(Part.fromText("你有哪些计算工具？"));
+//        Session session = runner.sessionService()
+//                .createSession(appName, "csl123")
+//                .blockingGet();
+//        Content userMsg = Content.fromParts(Part.fromText("请你计算一下1+1等于多少？"));
 
-        Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
+//        Flowable<Event> flowable = runner.runAsync("csl123", session.id(), userMsg);
+        String session1 = chatService.createSession("100003", "csl123");
+        ChatCommandEntity chatCommandEntity = ChatCommandEntity.buildChatCommand("100003", "csl123", "请你搜索一下鱼皮程序员的信息", null, null);
+        chatCommandEntity.setSessionId(session1);
+        List<String> strings = chatService.handleMessage(chatCommandEntity);
+//        List<String> outputs = new ArrayList<>();
+//        flowable.blockingForEach(event -> outputs.add(event.stringifyContent()));
 
-        List<String> outputs = new ArrayList<>();
-        flowable.blockingForEach(event -> outputs.add(event.stringifyContent()));
-
-        log.info("outputs: {}", GsonUtils.toJson(outputs));
+        log.info("outputs: {}", GsonUtils.toJson(strings));
 
         new CountDownLatch(1).await();
 
