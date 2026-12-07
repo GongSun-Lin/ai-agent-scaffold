@@ -22,7 +22,7 @@ ai:
               # vector-store-name 对应 Spring 容器中的 VectorStore Bean 名称，
               # 默认 Bean 由平台级 ai.rag.* 配置创建，名称为 agentKnowledgeVectorStore。
               rag:
-                mode: hybrid
+                mode: none
                 vector-store-name: agentKnowledgeVectorStore
                 # mode=tool 时使用的工具
                 tool-name: search_knowledge_base
@@ -43,19 +43,23 @@ ai:
                 supplement-tool-description: |
                   补充检索工具。仅当上方 <knowledge_base> 中的资料不足以回答问题时才调用；
                   不要重复检索已经提供过的内容。
+              tool-adk-list:
+                - adk-tool-instance-name: myTestAdkTool
+                  tool-names:
+                    - multiply
               other-tool:
                 # 按会话隔离的工作区：./data/agent-workspaces/{agentId}/{userId}/{sessionId}
                 workspace-root: ./data/agent-workspaces
                 # 按用户隔离的长期记忆：./data/agent-memories/{agentId}/{userId}
                 memories-root: ./data/agent-memories
-                auto-memory-tool: true
-                file-system-tools: true
-                todo-write-tool: true
-                tool-call-listeners: true
-                glob-tool: true
-                grep-tool: true
-                list-directory-tool: true
-                shell-tool: true
+                auto-memory-tool: false
+                file-system-tools: false
+                todo-write-tool: false
+                tool-call-listeners: false
+                glob-tool: false
+                grep-tool: false
+                list-directory-tool: false
+                shell-tool: false
                 # Shell 子进程默认继承 JVM 环境变量；开启后只保留 shell-environment 中显式配置的变量。
                 # 生产环境建议开启，并按目标操作系统保留 PATH/HOME/LANG 等命令执行必需变量。
                 shell-clean-environment: false
@@ -73,22 +77,22 @@ ai:
                 # 子代理启动时预加载的 skills 目录。
                 # subagent-skills-directories:
                 #   - /agent/skills
-              tool-skills-list:
-                - type: resource
-                  path: /agent/skills
+              #              tool-skills-list:
+              #                - type: resource
+              #                  path: /agent/skills
               tool-mcp-list:
                 # 百度 AppBuilder 的 chatCompletions 工具声明了 model 可选参数，
                 # 但当前 appId 无该模型权限，大模型自动填充会导致 invalid_appId，这里调用前忽略。
-                - ignored-parameters:
-                    - model
-                  sse:
-                    name: baidu-search
-                    base-uri: https://appbuilder.baidu.com
-                    sse-endpoint: /v2/ai_search/mcp
-                    api-key: ${BAIDU_QIANFAN_KEY}
-                    api-key-location: header
-                    authorization-header-name: Authorization
-                    request-timeout: 50000
+                #                - ignored-parameters:
+                #                    - model
+                #                  sse:
+                #                    name: baidu-search
+                #                    base-uri: https://appbuilder.baidu.com
+                #                    sse-endpoint: /v2/ai_search/mcp
+                #                    api-key: ${BAIDU_QIANFAN_KEY}
+                #                    api-key-location: header
+                #                    authorization-header-name: Authorization
+                #                    request-timeout: 50000
                 - local:
                     name: myToolCallbackTest
             agents:
@@ -96,8 +100,8 @@ ai:
                 description: 单一助手
                 instruction: |
                   你是一个乐于助人的助手，请根据用户的问题给出详细的回答。
-              - name: test
-                instruction: xxx
+                disabled-tools:
+                  - multiply
             runner:
               agent-name: onlyAgent
               plugin-name-list:

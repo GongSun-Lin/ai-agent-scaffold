@@ -21,6 +21,7 @@ import com.csl.wrench3.design.framework.tree.Context;
 import com.csl.wrench3.design.framework.tree.StrategyHandler;
 import com.google.adk.agents.LlmAgent;
 import com.google.adk.tools.BaseTool;
+import com.google.adk.tools.FunctionTool;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -260,22 +261,38 @@ public class AgentNode extends AbstractArmorySupport {
             adkTools.add(new SpringAiTool(toolCallback));
         }
 
+        // 原生 ADK 工具（FunctionTool / RAG 补充检索工具）不经过 SpringAiTool 与
+        // filterDisabledToolCallbacks 链路，先统一收集，再按 disabled-tools 过滤。
+        List<BaseTool> nativeAdkTools = new ArrayList<>();
+
+        // 谷歌 ADK 工具
+        List<AiAgentConfigTableVO.Module.ChatModel.ToolAdk> toolAdkList = chatModelConfig.getToolAdkList();
+        if (CollectionUtils.isNotEmpty(toolAdkList)) {
+            for (AiAgentConfigTableVO.Module.ChatModel.ToolAdk toolAdkConfig : toolAdkList) {
+                Object bean = getBean(toolAdkConfig.getAdkToolInstanceName());
+                for (String toolName : toolAdkConfig.getToolNames()) {
+                    nativeAdkTools.add(FunctionTool.create(bean, toolName));
+                }
+            }
+        }
+
         // HYBRID 的补充检索工具直接实现 ADK BaseTool（需要 ToolContext），
         // 不经过 SpringAiTool；工具名需要与已有工具去重。
         AiAgentConfigTableVO.Module.ChatModel.Rag rag = chatModelConfig.getRag();
         if (isRagHybridMode(rag)) {
-            BaseTool supplementTool = ragSupplementToolFactory.create(rag);
-            if (disabledToolNames.contains(supplementTool.name())) {
-                matchedDisabledToolNames.add(supplementTool.name());
-                log.info("智能体[{}] 禁用工具 [{}]", displayName, supplementTool.name());
-            } else {
-                boolean nameConflict = adkTools.stream()
-                        .anyMatch(tool -> tool.name().equals(supplementTool.name()));
-                if (nameConflict) {
-                    throw new AgentException("RAG 补充检索工具名与已有工具冲突: " + supplementTool.name());
-                }
-                adkTools.add(supplementTool);
+            nativeAdkTools.add(ragSupplementToolFactory.create(rag));
+        }
+
+        // 先过滤禁用工具，再做名称冲突检查：被禁用的工具本就不会装配，无需因其重名而中断装配。
+        nativeAdkTools = filterDisabledBaseTools(nativeAdkTools, disabledToolNames,
+                displayName, matchedDisabledToolNames);
+        for (BaseTool nativeAdkTool : nativeAdkTools) {
+            boolean nameConflict = adkTools.stream()
+                    .anyMatch(tool -> tool.name().equals(nativeAdkTool.name()));
+            if (nameConflict) {
+                throw new AgentException("ADK 工具名与已有工具冲突: " + nativeAdkTool.name());
             }
+            adkTools.add(nativeAdkTool);
         }
 
         // 配置了但未命中的工具名通常是拼写错误，提示出来避免“以为禁用了其实没生效”
@@ -641,6 +658,31 @@ public class AgentNode extends AbstractArmorySupport {
                 continue;
             }
             filtered.add(toolCallback);
+        }
+        return filtered;
+    }
+
+    /**
+     * 按当前智能体的 disabled-tools 剔除原生 ADK 工具（FunctionTool / RAG 补充检索工具等）。
+     *
+     * <p>这些工具不走 Spring AI ToolCallback 链路，无法复用
+     * {@link #filterDisabledToolCallbacks}，因此按 {@link BaseTool#name()} 单独过滤。</p>
+     */
+    private List<BaseTool> filterDisabledBaseTools(List<BaseTool> tools,
+                                                   Set<String> disabledToolNames,
+                                                   String agentName,
+                                                   Set<String> matchedDisabledToolNames) {
+        if (disabledToolNames.isEmpty() || tools.isEmpty()) {
+            return tools;
+        }
+        List<BaseTool> filtered = new ArrayList<>(tools.size());
+        for (BaseTool tool : tools) {
+            if (disabledToolNames.contains(tool.name())) {
+                matchedDisabledToolNames.add(tool.name());
+                log.info("智能体[{}] 禁用工具 [{}]", agentName, tool.name());
+                continue;
+            }
+            filtered.add(tool);
         }
         return filtered;
     }
