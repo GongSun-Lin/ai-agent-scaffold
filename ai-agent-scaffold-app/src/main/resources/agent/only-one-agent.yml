@@ -48,6 +48,7 @@ ai:
                   tool-names:
                     - multiply
                     - divide
+                    - subtract
               other-tool:
                 # 按会话隔离的工作区：./data/agent-workspaces/{agentId}/{userId}/{sessionId}
                 workspace-root: ./data/agent-workspaces

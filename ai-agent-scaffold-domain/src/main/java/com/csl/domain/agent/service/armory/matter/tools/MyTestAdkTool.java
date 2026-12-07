@@ -22,4 +22,9 @@ public class MyTestAdkTool {
     public int divide(@Annotations.Schema(name = "num1", description = "第一个数") int num1, @Annotations.Schema(name = "num2", description = "第二个数") int num2) {
         return num1 / num2;
     }
+
+    @Annotations.Schema(name = "subtract", description = "两个数相减工具")
+    public int subtract(@Annotations.Schema(name = "numberObj", description = "数字接收实体") NumberObj numberObj) {
+        return numberObj.getNum1() - numberObj.getNum2();
+    }
 }
