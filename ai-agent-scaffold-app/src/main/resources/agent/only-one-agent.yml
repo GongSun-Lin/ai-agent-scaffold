@@ -47,6 +47,7 @@ ai:
                 - adk-tool-instance-name: myTestAdkTool
                   tool-names:
                     - multiply
+                    - divide
               other-tool:
                 # 按会话隔离的工作区：./data/agent-workspaces/{agentId}/{userId}/{sessionId}
                 workspace-root: ./data/agent-workspaces
@@ -101,7 +102,7 @@ ai:
                 instruction: |
                   你是一个乐于助人的助手，请根据用户的问题给出详细的回答。
                 disabled-tools:
-                  - multiply
+#                  - multiply
             runner:
               agent-name: onlyAgent
               plugin-name-list:

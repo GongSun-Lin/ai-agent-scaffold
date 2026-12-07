@@ -17,4 +17,9 @@ public class MyTestAdkTool {
     public int multiply(@Annotations.Schema(name = "num1", description = "第一个数") int num1, @Annotations.Schema(name = "num2", description = "第二个数") int num2) {
         return num1 * num2;
     }
+
+    @Annotations.Schema(name = "divide", description = "两个数相除工具")
+    public int divide(@Annotations.Schema(name = "num1", description = "第一个数") int num1, @Annotations.Schema(name = "num2", description = "第二个数") int num2) {
+        return num1 / num2;
+    }
 }
